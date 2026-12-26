@@ -1,0 +1,23 @@
+@font-face{font-family:"Yeseva One";src:url(../fonts/yeseva-one-cyrillic-400-normal.woff2) format("woff2");unicode-range:U+301,U+400-45F,U+490-491,U+4B0-4B1,U+2116;font-display:swap}
+@font-face{font-family:"Yeseva One";src:url(../fonts/yeseva-one-latin-400-normal.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F,U+20AC;font-display:swap}
+@font-face{font-family:Commissioner;font-weight:100 900;src:url(../fonts/commissioner-cyrillic-wght-normal.woff2) format("woff2");unicode-range:U+301,U+400-45F,U+490-491,U+4B0-4B1,U+2116;font-display:swap}
+@font-face{font-family:Commissioner;font-weight:100 900;src:url(../fonts/commissioner-latin-wght-normal.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F,U+20AC;font-display:swap}
+:root{
+  --night:#081230;--dusk:#17397a;--frost:#eef5ff;--haze:#a9c0e6;
+  --gold:#ffcb61;--cranberry:#d3294c;--spruce:#0f5a3c;
+  --display:"Yeseva One",Georgia,serif;--text:Commissioner,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{color-scheme:dark;-webkit-text-size-adjust:100%}
+body{font-family:var(--text);color:var(--frost);background:var(--night);line-height:1.45}
+h1,h2{font-family:var(--display);font-weight:400;line-height:1.1;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+.main-btn{display:block;width:100%;padding:17px 24px;border-radius:999px;background:var(--gold);color:#2a1700;font-weight:700;font-size:18px;text-align:center;text-decoration:none}
+.main-btn:active{transform:translateY(2px)}
+.main-btn:disabled{opacity:.6}
+.quiet-btn{display:block;width:100%;padding:13px 20px;color:var(--frost);font-weight:550;font-size:16px;text-align:center;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66}
+.field{width:100%;padding:15px 18px;border-radius:14px;border:2px solid #ffffff3d;background:#0a1a44cc;font-size:17px}
+.field::placeholder{color:#a9c0e6}

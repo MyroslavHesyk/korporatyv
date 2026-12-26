@@ -1,0 +1,37 @@
+import { API_URL, API_KEY } from './config.js';
+
+export class ApiError extends Error {}
+
+async function rpc(fn, args, timeout = 15000) {
+  if (!API_URL) throw new ApiError('not_configured');
+  const res = await fetch(`${API_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', apikey: API_KEY },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(timeout),
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* не JSON: проксі або сторінка помилки */ }
+  if (!res.ok) throw new ApiError(data?.message || `http_${res.status}`);
+  return data;
+}
+
+export const createEvent = title => rpc('fy_create_event', { p_title: title });
+export const getEvent = code => rpc('fy_get_event', { p_code: code });
+export const addPhoto = (code, id, name, image, device) =>
+  rpc('fy_add_photo', { p_code: code, p_id: id, p_name: name, p_image: image, p_device: device }, 45000);
+export const listPhotos = (code, key, after) => rpc('fy_list_photos', { p_code: code, p_key: key, p_after: after }, 30000);
+export const photoIds = (code, key) => rpc('fy_photo_ids', { p_code: code, p_key: key });
+export const deletePhoto = (code, key, id) => rpc('fy_delete_photo', { p_code: code, p_key: key, p_id: id });
+export const clearEvent = (code, key) => rpc('fy_clear_event', { p_code: code, p_key: key });
+export const deleteEvent = (code, key) => rpc('fy_delete_event', { p_code: code, p_key: key });
+
+// Захід зберігається в браузері ведучого, щоб повернутися до нього пізніше.
+const STORE = 'foto-yalynka-events';
+export function savedEvents() {
+  try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; }
+}
+export function saveEvents(list) {
+  try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { /* приватний режим */ }
+}

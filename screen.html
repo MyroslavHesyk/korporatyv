@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Фотоялинка: екран</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/screen.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Ялинка з фотографіями гостей"></canvas>
+<div id="caption" aria-live="polite"></div>
+
+<aside id="panel">
+  <h1 id="title"></h1>
+  <div id="qr"></div>
+  <p id="how">Наведіть камеру телефона, зробіть селфі та знайдіть себе на ялинці</p>
+  <p id="count" aria-live="polite"></p>
+</aside>
+
+<nav id="bar" aria-label="Керування екраном">
+  <button data-act="qr" title="Q">QR-код</button>
+  <button data-act="show" title="S">Слайдшоу</button>
+  <button data-act="sound" title="M">Звук</button>
+  <button data-act="full" title="F">На весь екран</button>
+  <button data-act="zip">Завантажити фото</button>
+  <button data-act="clear">Очистити ялинку</button>
+  <a href="./">Усі заходи</a>
+</nav>
+<div id="pick" hidden>
+  <button data-act="back">Повернути на ялинку</button>
+  <button data-act="remove" class="danger">Прибрати фото</button>
+</div>
+<p id="net" role="status" hidden></p>
+<dialog id="ask">
+  <h2>Очистити ялинку?</h2>
+  <p>Усі фото цього заходу зникнуть назавжди. QR-код залишиться той самий.</p>
+  <form method="dialog"><button value="no" autofocus>Залишити</button><button value="yes" class="danger">Очистити ялинку</button></form>
+</dialog>
+<script type="module" src="js/screen.js"></script>
+</body>
+</html>

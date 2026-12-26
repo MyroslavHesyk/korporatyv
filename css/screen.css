@@ -1,0 +1,36 @@
+html,body{height:100%;overflow:hidden}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+body.idle{cursor:none}
+#panel{position:fixed;right:4.5vw;top:46%;width:min(27vw,56vh);transform:translateY(-50%);text-align:center;transition:opacity .6s,transform .9s cubic-bezier(.2,.8,.2,1)}
+#title{font-size:clamp(24px,min(3.5vw,6.6vh),110px);margin-bottom:.55em;overflow-wrap:anywhere;text-shadow:0 .06em .5em #04102c}
+#title.long{font-size:clamp(20px,min(2.5vw,4.6vh),80px)}
+#qr{width:78%;margin:0 auto;padding:4.5%;background:#fff;border-radius:7%;box-shadow:0 1.5vh 5vh #020a2088;line-height:0}
+#qr svg{width:100%;height:auto;display:block}
+#how{font-size:clamp(14px,min(1.42vw,2.7vh),44px);font-weight:550;margin-top:1.3em;text-wrap:balance;text-shadow:0 0 .7em #04102c}
+#count{font-family:var(--display);color:var(--gold);font-size:clamp(16px,min(1.8vw,3.4vh),56px);margin-top:.6em;text-shadow:0 0 .6em #04102c}
+/* компактний QR у кутку: не відбирає увагу, але гості, що запізнилися, ще можуть додати себе */
+body[data-qr=small] #panel{top:auto;bottom:4vh;right:3vw;width:min(13vw,24vh);transform:none}
+body[data-qr=small] #panel :is(h1,#how){display:none}
+body[data-qr=small] #qr{width:100%}
+body[data-qr=small] #count{font-size:clamp(13px,min(1.1vw,2vh),34px)}
+body[data-qr=off] #panel{opacity:0;transform:translate(30%,-50%);pointer-events:none}
+@media (max-aspect-ratio:11/10){
+  #panel{right:0;left:0;top:auto;bottom:2.5vh;transform:none;width:auto;padding:0 5vw;display:grid;grid-template-columns:auto 1fr;gap:0 4vw;text-align:left;align-items:center}
+  #qr{grid-row:1/4;width:18vh;padding:1vh;border-radius:1.4vh}
+  #title{margin:0;align-self:end;font-size:clamp(20px,4.6vw,90px)}#title.long{font-size:clamp(17px,3.4vw,70px)}
+  #how{margin:.4em 0;font-size:clamp(12px,2.4vw,40px)}#count{margin:0;align-self:start;font-size:clamp(14px,2.8vw,50px)}
+  body[data-qr=off] #panel{transform:translateY(40%)}
+  body[data-qr=small] #panel{left:auto;width:16vh;display:block;padding:0;text-align:center}
+}
+#caption{position:fixed;left:0;top:0;font-family:var(--display);white-space:nowrap;opacity:0;pointer-events:none;color:#fff;will-change:transform,opacity;text-shadow:0 .05em .2em #04102c,0 0 .9em #04102c}
+#bar,#pick{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:7px;border-radius:18px;background:#071233f2;box-shadow:0 8px 30px #0008;transition:opacity .35s;width:max-content;max-width:96vw;z-index:3}
+body.idle #bar:not(:focus-within){opacity:0;pointer-events:none}
+#bar :is(button,a),#pick button,#ask button{padding:10px 15px;border-radius:12px;font-size:15px;font-weight:550;color:var(--frost);text-decoration:none;white-space:nowrap}
+#bar :is(button,a):hover,#pick button:hover{background:#ffffff1f}
+#bar [aria-pressed=true]{background:var(--gold);color:#2a1700}
+#pick{z-index:4;gap:8px}#pick button{font-size:18px;padding:14px 22px;background:#ffffff1a}
+#pick .danger,#ask .danger{background:var(--cranberry)!important;color:#fff}
+#net{position:fixed;left:20px;top:18px;padding:9px 15px;border-radius:12px;background:#5c1022;font-weight:550;z-index:5}
+#ask{margin:auto;border:0;border-radius:22px;padding:28px;background:#0d1f52;color:var(--frost);max-width:420px}
+#ask::backdrop{background:#020818b0}
+#ask p{margin:12px 0 22px}#ask form{display:flex;gap:10px}#ask button{background:#ffffff1f;flex:1}

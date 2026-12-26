@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Фотоялинка для новорічних корпоративів</title>
+<meta name="description" content="Гості сканують QR-код, роблять селфі та стають кульками на ялинці великого екрана.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body>
+<canvas id="art" aria-hidden="true"></canvas>
+<main>
+  <h1>Фотоялинка</h1>
+  <p class="lead">Гості сканують QR-код, роблять селфі та стають кульками на великій ялинці</p>
+  <form id="new">
+    <label for="title">Назва заходу</label>
+    <input class="field" id="title" maxlength="60" placeholder="Новорічний вечір 2027" autocomplete="off">
+    <button class="main-btn" id="create">Створити ялинку</button>
+    <p id="error" role="alert" hidden></p>
+  </form>
+  <a class="quiet-btn" href="screen.html?demo=24">Подивитися демо</a>
+  <section id="mine" hidden>
+    <h2>Ваші заходи</h2>
+    <ul id="list"></ul>
+    <p class="note">Список зберігається в цьому браузері. Щоб відкрити екран на іншому комп’ютері, скопіюйте його посилання. Фото старіші за 30 днів видаляються.</p>
+  </section>
+</main>
+<dialog id="ask"><h2>Видалити захід?</h2><p></p><form method="dialog"><button value="no" autofocus>Залишити</button><button value="yes" class="danger">Видалити захід</button></form></dialog>
+<script type="module" src="js/home.js"></script>
+</body>
+</html>
