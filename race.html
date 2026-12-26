@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Гучні гонки: екран</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/race.css">
+</head>
+<body data-state="lobby">
+<canvas id="stage" aria-label="Траса гонки"></canvas>
+<header id="top"><p id="word" aria-live="polite"></p><p id="sub"></p></header>
+<div id="big" aria-live="assertive"></div>
+
+<aside id="panel">
+  <h1>Гучні гонки</h1>
+  <div id="qr"></div>
+  <p id="how">Наведіть камеру телефона, впишіть ім’я та кричіть, щоб машинка їхала</p>
+  <p id="count" aria-live="polite"></p>
+  <div id="host">
+    <div id="time" role="group" aria-label="Тривалість гонки"><button data-sec="60">1 хв</button><button data-sec="90">1,5 хв</button><button data-sec="120">2 хв</button></div>
+    <button class="main-btn" data-act="start">Старт</button>
+  </div>
+</aside>
+<div id="again" hidden><button class="main-btn" data-act="start">Ще одна гонка</button><button data-act="lobby">Зібрати нових гравців</button></div>
+
+<nav id="bar" aria-label="Керування екраном">
+  <button data-act="finish">Завершити гонку</button>
+  <button data-act="sound" title="M">Звук</button>
+  <button data-act="full" title="F">На весь екран</button>
+  <a id="hub" href="./">До ігор</a>
+</nav>
+<p id="net" role="status" hidden></p>
+<dialog id="ask"><h2>Зняти з гонки?</h2><p></p><form method="dialog"><button value="no" autofocus>Залишити</button><button value="yes" class="danger">Зняти з гонки</button></form></dialog>
+<script type="module" src="js/race.js"></script>
+</body>
+</html>

@@ -27,6 +27,15 @@ export const deletePhoto = (code, key, id) => rpc('fy_delete_photo', { p_code: c
 export const clearEvent = (code, key) => rpc('fy_clear_event', { p_code: code, p_key: key });
 export const deleteEvent = (code, key) => rpc('fy_delete_event', { p_code: code, p_key: key });
 
+export const setGame = (code, key, game) => rpc('fy_set_game', { p_code: code, p_key: key, p_game: game });
+export const raceJoin = (code, id, name, look) => rpc('fy_race_join', { p_code: code, p_id: id, p_name: name, p_look: look });
+export const raceTick = (code, id, round, score, level) =>
+  rpc('fy_race_tick', { p_code: code, p_id: id, p_round: round, p_score: score, p_level: level }, 5000);
+export const raceState = (code, key) => rpc('fy_race_state', { p_code: code, p_key: key }, 6000);
+export const raceStart = (code, key, seconds) => rpc('fy_race_start', { p_code: code, p_key: key, p_seconds: seconds });
+export const raceStop = (code, key, state) => rpc('fy_race_stop', { p_code: code, p_key: key, p_state: state });
+export const raceKick = (code, key, n) => rpc('fy_race_kick', { p_code: code, p_key: key, p_n: n });
+
 // Захід зберігається в браузері ведучого, щоб повернутися до нього пізніше.
 const STORE = 'foto-yalynka-events';
 export function savedEvents() {

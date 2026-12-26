@@ -3,17 +3,17 @@ import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow } from './ar
 import { makeSlots } from './layout.js';
 
 const $ = s => document.querySelector(s);
-const screenUrl = e => new URL(`screen.html#${e.code}.${e.key}`, location.href.split(/[?#]/)[0]).href;
+const screenUrl = e => new URL(`party.html#${e.code}.${e.key}`, location.href.split(/[?#]/)[0]).href;
 
 function render() {
   const list = api.savedEvents(); $('#mine').hidden = !list.length; $('#list').replaceChildren();
   for (const e of list) {
     const li = document.createElement('li');
-    li.innerHTML = '<b></b><a class="open">Відкрити</a><small></small><div class="row"><button class="copy">Скопіювати посилання на екран</button><button class="del">Видалити</button></div>';
+    li.innerHTML = '<b></b><a class="open">Відкрити</a><small></small><div class="row"><button class="copy">Скопіювати посилання ведучого</button><button class="del">Видалити</button></div>';
     li.querySelector('b').textContent = e.title;
     li.querySelector('small').textContent = new Date(e.at).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', код ' + e.code;
     li.querySelector('a').href = screenUrl(e);
-    li.querySelector('.copy').onclick = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(screenUrl(e)); b.textContent = 'Скопійовано'; } catch { prompt('Посилання на екран:', screenUrl(e)); } setTimeout(() => b.textContent = 'Скопіювати посилання на екран', 2000); };
+    li.querySelector('.copy').onclick = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(screenUrl(e)); b.textContent = 'Скопійовано'; } catch { prompt('Посилання ведучого:', screenUrl(e)); } setTimeout(() => b.textContent = 'Скопіювати посилання ведучого', 2000); };
     li.querySelector('.del').onclick = () => {
       const d = $('#ask'); d.querySelector('p').textContent = `«${e.title}» і всі його фото зникнуть назавжди.`; d.returnValue = 'no';
       d.onclose = async () => {

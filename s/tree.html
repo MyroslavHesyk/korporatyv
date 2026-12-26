@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081230">
+<title>Повісьте себе на ялинку</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/guest-tree.css">
+</head>
+<body data-step="start">
+<main>
+  <h1 id="title">Фотоялинка</h1>
+  <p id="lead" aria-live="polite">Зробіть селфі, і воно стане кулькою на великій ялинці</p>
+
+  <div id="ball">
+    <span class="string"></span><span class="cap"></span>
+    <div id="glass">
+      <svg viewBox="0 0 100 100" class="smile" aria-hidden="true"><circle cx="34" cy="42" r="4.5"/><circle cx="66" cy="42" r="4.5"/><path d="M30 60q20 20 40 0"/></svg>
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="photo" width="720" height="720" aria-label="Ваше фото. Перетягніть, щоб змінити кадр"></canvas>
+    </div>
+  </div>
+
+  <section class="controls" data-for="start">
+    <button class="main-btn" id="open">Зробити селфі</button>
+    <button class="quiet-btn" data-pick>Вибрати фото з телефона</button>
+  </section>
+  <section class="controls" data-for="live">
+    <button id="shoot" aria-label="Сфотографувати"></button>
+    <button class="quiet-btn" id="stop">Назад</button>
+  </section>
+  <section class="controls" data-for="edit">
+    <label class="zoom"><span>Наблизити</span><input id="zoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+    <input class="field" id="name" maxlength="24" placeholder="Ваше ім’я (за бажанням)" aria-label="Ваше ім’я" autocomplete="given-name" enterkeyhint="done">
+    <button class="main-btn" id="send">Повісити на ялинку</button>
+    <button class="quiet-btn" id="again">Перезняти</button>
+  </section>
+  <section class="controls" data-for="done">
+    <button class="main-btn" id="more">Додати ще одне фото</button>
+  </section>
+  <p id="error" role="alert" hidden></p>
+  <p id="legal">Фото побачать усі гості на великому екрані</p>
+  <input type="file" id="camera" accept="image/*" capture="user" hidden>
+  <input type="file" id="gallery" accept="image/*" hidden>
+</main>
+<script type="module" src="../js/guest-tree.js"></script>
+</body>
+</html>

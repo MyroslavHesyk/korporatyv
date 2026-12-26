@@ -1,7 +1,7 @@
-import qrcode from '../vendor/qrcode.js';
 import * as api from './api.js';
 import { makeSlots, tierFor } from './layout.js';
 import { RIMS, canvas, demoFace, drawBackdrop, drawStar, drawTree, garland, glassBall, glow, photoBall, rand } from './art.js';
+import { drawQr } from './qr.js';
 import { makeZip } from './zip.js';
 
 const $ = s => document.querySelector(s);
@@ -303,12 +303,6 @@ function updateCount() {
   const w = a === 1 && b !== 11 ? 'кулька' : a > 1 && a < 5 && (b < 12 || b > 14) ? 'кульки' : 'кульок';
   $('#count').textContent = n ? `${n} ${w} на ялинці` : 'Ваша кулька буде першою';
 }
-function drawQr(url) {
-  const q = qrcode(0, 'M'); q.addData(url); q.make();
-  const n = q.getModuleCount(); let d = '';
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
-  $('#qr').innerHTML = `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges" role="img" aria-label="QR-код для гостей"><path fill="#081230" d="${d}"/></svg>`;
-}
 function setTitle(t) { $('#title').textContent = t; $('#title').classList.toggle('long', t.length > 22); document.title = `${t}: екран`; }
 
 let netFails = 0;
@@ -390,7 +384,7 @@ async function demoAdd(fresh) {
 async function start() {
   document.body.dataset.qr = 'big'; press('qr', true); press('show', true); press('sound', false);
   relayout(0); resize(); updateCount(); wake(); requestAnimationFrame(frame);
-  drawQr(new URL(`s/?${code}`, location.href.split(/[?#]/)[0]).href);
+  drawQr($('#qr'), new URL(`s/?${code}`, location.href.split(/[?#]/)[0]).href);
   navigator.wakeLock?.request('screen').catch(() => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); });
   if (demo) {
@@ -402,7 +396,9 @@ async function start() {
     return;
   }
   setTitle('Фотоялинка');
+  $('#hub').href = `party.html${location.search}#${code}.${key}`;
   poll();
+  (async () => { for (let i = 0; i < 20; i++) try { await api.setGame(code, key, 'tree'); break; } catch (e) { if (e.message === 'not_host') break; await new Promise(r => setTimeout(r, 3000)); } })();
   for (let i = 0; i < 20; i++) {
     try { const e = await api.getEvent(code); if (e) setTitle(e.title); break; } catch { await new Promise(r => setTimeout(r, 4000)); }
   }

@@ -1,7 +1,8 @@
 import * as api from './api.js';
+import { follow, goTo, guestCode } from './follow.js';
 
 const $ = s => document.querySelector(s);
-const code = decodeURIComponent(location.search.slice(1).split('&')[0]).toUpperCase();
+const code = guestCode();
 const demo = code === 'DEMO23';
 const video = $('#video'), photo = $('#photo'), g = photo.getContext('2d'), S = 720;
 let stream = null, img = null, crop = { x: 0, y: 0, z: 1 }, shotId = '', fromGallery = false;
@@ -114,6 +115,12 @@ addEventListener('pagehide', stopCamera);
 (async () => {
   if (demo) return;
   if (!code) return closed('Відскануйте QR-код на екрані заходу');
-  try { const ev = await api.getEvent(code); if (!ev) closed(ERR.no_event); else { $('#title').textContent = ev.title; document.title = ev.title; } }
-  catch { /* назва не критична: фото можна зняти, а надсилання має власні повтори */ }
+  try {
+    const ev = await api.getEvent(code);
+    if (!ev) return closed(ERR.no_event);
+    if (ev.game !== 'tree') return goTo(ev.game, code);
+    $('#title').textContent = ev.title; document.title = ev.title;
+  } catch { /* назва не критична: фото можна зняти, а надсилання має власні повтори */ }
+  // посеред зйомки людину не чіпаємо, лише на початку або коли фото вже надіслано
+  follow(code, 'tree', () => ['start', 'done'].includes(document.body.dataset.step));
 })();

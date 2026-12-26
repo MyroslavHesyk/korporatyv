@@ -1,0 +1,30 @@
+html{background:var(--night)}
+body{min-height:100dvh;background:linear-gradient(#0a1a44,#17397a 50dvh,#2b3350 50.2dvh,#141a2e);touch-action:manipulation;overscroll-behavior:none}
+main{min-height:100dvh;max-width:480px;margin:auto;padding:max(24px,env(safe-area-inset-top)) 22px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center}
+#title{font-size:clamp(34px,11.5vw,58px);height:17dvh;flex:none;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+#lead{font-size:17px;min-height:3em;text-wrap:balance}
+#road{width:100vw;max-width:480px;height:30dvh;min-height:150px;margin:0 -22px;flex:none}
+#meter{display:flex;gap:4px;width:100%;height:11dvh;align-items:flex-end;margin:4px 0 3dvh;flex:none}
+#meter i{flex:1;border-radius:4px;background:#ffffff26;height:calc(30% + var(--h)*70%)}
+#meter i.on{background:var(--c)}
+body[data-step=join] #meter{height:0;margin:0}
+body:is([data-step=done],[data-step=closed]) :is(#mode,#pedal){display:none}
+body[data-step=join] #meter,body[data-step=closed] :is(#meter,#road){visibility:hidden}
+[data-for]{display:none}
+body[data-step=join] [data-for=join],body[data-step=ready] [data-for=ready],body[data-step=run] [data-for=run]{display:block;width:100%}
+#join>*+*{margin-top:12px}
+#join .field{text-align:center;font-size:19px}
+.fine{font-size:14px;color:var(--haze);text-wrap:balance}
+#place{font-family:var(--display);font-size:clamp(32px,10vw,46px);color:var(--gold);margin-bottom:12px;min-height:1.4em}
+#track{height:22px;border-radius:9px;background:#ffffff26;overflow:hidden}
+#track i{display:block;height:100%;width:100%;border-radius:9px;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .25s linear}
+#pedal{width:100%;margin-top:20px;padding:34px 20px;border-radius:26px;background:var(--cranberry);font-weight:750;font-size:26px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 8px 0 #7a1530}
+#pedal:active{transform:translateY(6px);box-shadow:0 2px 0 #7a1530}
+#mode{margin-top:auto}
+#error{margin-top:14px;padding:12px 16px;border-radius:14px;background:#7a1530;font-weight:550}
+body.count #title{font-size:clamp(90px,34vw,150px);line-height:1}
+/* керування натисканням: шкала голосу не потрібна, кнопка має влізти й на малий телефон */
+body.tap #meter{display:none}
+body.tap #track{margin-top:4px}
+body.tap #place{margin-top:1.5dvh}
+body.tap #lead{min-height:0;margin-bottom:0}

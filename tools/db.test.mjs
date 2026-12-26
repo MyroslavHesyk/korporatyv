@@ -59,3 +59,74 @@ test('анонім не має прямого доступу до таблиць
   await assert.rejects(raw.query('select * from public.events'), /permission denied/);
   await assert.rejects(rpc('fy_is_host', { p_code: 'x', p_key: 'y' }), /permission denied/);
 });
+
+/* ---------- гонки ---------- */
+const join = (code, name, id = randomUUID()) => rpc('fy_race_join', { p_code: code, p_id: id, p_name: name, p_look: 3 }).then(() => id);
+const tick = (code, id, score = 0, round = 1, level = 0.5) => rpc('fy_race_tick', { p_code: code, p_id: id, p_round: round, p_score: score, p_level: level });
+const state = e => rpc('fy_race_state', { p_code: e.code, p_key: e.key });
+const start = (e, s = 60) => rpc('fy_race_start', { p_code: e.code, p_key: e.key, p_seconds: s });
+/** Переводить годинник гонки: ніби від старту минуло s секунд. */
+async function elapsed(e, s) {
+  await raw.exec('reset role');
+  await raw.query(`update public.races set start_at = now() - make_interval(secs => $1) where code = $2`, [s, e.code]);
+  await raw.exec('set role anon');
+}
+
+test('гру перемикає лише ведучий, новий захід починається з меню', async () => {
+  const e = await mk(), game = async () => (await rpc('fy_get_event', { p_code: e.code })).game;
+  assert.equal(await game(), 'lobby');
+  await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: 'race' });
+  assert.equal(await game(), 'race');
+  await assert.rejects(rpc('fy_set_game', { p_code: e.code, p_key: 'x', p_game: 'tree' }), /not_host/);
+  await assert.rejects(rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: 'poker' }), /bad_game/);
+});
+
+test('гонка: до старту бали не рахуються, обігнати час неможливо, місця правильні', async () => {
+  const e = await mk(), a = await join(e.code, '  Оля   К '), b = await join(e.code, 'Тарас');
+  await start(e);
+  assert.equal((await tick(e.code, a, 30)).score, 0, 'відлік ще триває');
+  await elapsed(e, 10);
+  assert.ok((await tick(e.code, a, 999)).score < 11);
+  assert.equal((await tick(e.code, b, 5)).place, 2);
+  assert.equal((await tick(e.code, b, 3)).score, 5, 'назад їхати не можна');
+  assert.equal((await tick(e.code, b, 9, 7)).score, 5, 'бали з іншого раунду ігноруються');
+  assert.equal((await tick(e.code, b, NaN)).score, 5);
+  await elapsed(e, 50);
+  const f = await tick(e.code, b, 40); assert.equal(f.finished, true); assert.equal(f.place, 1);
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal((await tick(e.code, a, 45)).place, 2);
+  assert.equal((await tick(e.code, b, 48)).place, 1, 'місце після фінішу не змінюється');
+  const s = await state(e);
+  assert.deepEqual(s.racers.map(r => r.name), ['Оля К', 'Тарас']);
+  assert.ok(!JSON.stringify(s).includes(a), 'секрет телефона не потрапляє на екран');
+});
+
+test('одночасний фініш не дає двох перших місць', async () => {
+  const e = await mk(), a = await join(e.code, 'А'), b = await join(e.code, 'Б');
+  await start(e); await elapsed(e, 50); await tick(e.code, a, 40); await tick(e.code, b, 40);
+  await raw.exec('reset role'); await raw.query('update public.racers set fin = now() where code = $1', [e.code]); await raw.exec('set role anon');
+  assert.deepEqual([(await tick(e.code, a, 40)).place, (await tick(e.code, b, 40)).place], [1, 2]);
+});
+
+test('нова гонка обнуляє результати, вилучений гравець не повертається', async () => {
+  const e = await mk(), a = await join(e.code, 'Оля'), b = await join(e.code, 'Бот');
+  await start(e); await elapsed(e, 20); await tick(e.code, a, 15);
+  await rpc('fy_race_stop', { p_code: e.code, p_key: e.key, p_state: 'done' });
+  assert.equal((await tick(e.code, a, 19)).score, 15, 'після фінішу бали не ростуть');
+  await rpc('fy_race_kick', { p_code: e.code, p_key: e.key, p_n: (await state(e)).racers[1].n });
+  assert.equal((await tick(e.code, b)).kicked, true);
+  await assert.rejects(join(e.code, 'Бот', b), /kicked/);
+  await start(e); const s = await state(e);
+  assert.equal(s.round, 2); assert.deepEqual(s.racers.map(r => r.score), [0]);
+});
+
+test('гонка закрита для чужих', async () => {
+  const e = await mk(), o = await mk();
+  await assert.rejects(state({ code: e.code, key: o.key }), /not_host/);
+  await assert.rejects(start({ code: e.code, key: o.key }), /not_host/);
+  await assert.rejects(start(e, 9999), /bad_seconds/);
+  await assert.rejects(join('НЕМА', 'Оля'), /no_event/);
+  await assert.rejects(join(e.code, '   '), /no_name/);
+  await assert.rejects(raw.query('select * from public.racers'), /permission denied/);
+  assert.equal((await tick(e.code, randomUUID())).joined, false);
+});

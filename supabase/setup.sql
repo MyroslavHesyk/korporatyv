@@ -1,9 +1,9 @@
--- Фотоялинка: уся серверна частина. Виконати один раз у Supabase → SQL Editor.
+-- Ігри для корпоративу: уся серверна частина. Виконати в Supabase → SQL Editor.
 -- Повторний запуск безпечний: дані не зникнуть.
 --
 -- Таблиці закриті повністю (RLS без жодної політики). Сайт працює лише через функції нижче:
---   гість знає код події       → бачить назву й додає фото;
---   ведучий знає ще й ключ     → бачить фото, прибирає їх, очищає ялинку.
+--   гість знає код події       → бачить назву, додає фото, їде у гонці;
+--   ведучий знає ще й ключ     → запускає ігри, бачить фото, прибирає їх, очищає ялинку.
 
 create table if not exists public.events (
   code       text primary key,
@@ -23,9 +23,37 @@ create table if not exists public.photos (
 );
 create index if not exists photos_code_seq on public.photos (code, seq);
 
+-- Яку гру зараз показує екран: lobby | tree | race. Заходи, створені до появи ігор, лишаються ялинкою.
+alter table public.events add column if not exists game text not null default 'tree';
+
+create table if not exists public.races (
+  code     text primary key references public.events(code) on delete cascade,
+  round    int not null default 0,
+  state    text not null default 'lobby',    -- lobby | run | done
+  start_at timestamptz not null default now(),
+  seconds  int not null default 60
+);
+
+-- score: скільки «секунд крику на повну гучність» назбирав гравець від старту.
+create table if not exists public.racers (
+  code     text not null references public.events(code) on delete cascade,
+  id       uuid not null,                    -- секрет телефона, екрану не віддається
+  n        bigint generated always as identity,
+  name     text not null,
+  look     int not null default 0,
+  score    real not null default 0,
+  level    real not null default 0,
+  seen     timestamptz not null default now(),
+  fin      timestamptz,
+  kicked   boolean not null default false,
+  primary key (code, id)
+) with (fillfactor = 60);
+
 alter table public.events enable row level security;
 alter table public.photos enable row level security;
-revoke all on public.events, public.photos from anon, authenticated;
+alter table public.races  enable row level security;
+alter table public.racers enable row level security;
+revoke all on public.events, public.photos, public.races, public.racers from anon, authenticated;
 
 create or replace function public.fy_is_host(p_code text, p_key text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -54,15 +82,15 @@ begin
     end loop;
     exit when not exists (select 1 from public.events where code = v_code);
   end loop;
-  insert into public.events (code, key_hash, title)
+  insert into public.events (code, key_hash, title, game)
   values (v_code, encode(sha256(convert_to(v_key, 'UTF8')), 'hex'),
-          coalesce(nullif(left(trim(p_title), 60), ''), 'Фотоялинка'));
+          coalesce(nullif(left(trim(p_title), 60), ''), 'Корпоратив'), 'lobby');
   return json_build_object('code', v_code, 'key', v_key);
 end $$;
 
 create or replace function public.fy_get_event(p_code text) returns json
 language sql stable security definer set search_path = '' as $$
-  select json_build_object('title', title) from public.events where code = p_code;
+  select json_build_object('title', title, 'game', game) from public.events where code = p_code;
 $$;
 
 create or replace function public.fy_add_photo(
@@ -134,18 +162,134 @@ begin
   delete from public.events where code = p_code;
 end $$;
 
+create or replace function public.fy_set_game(p_code text, p_key text, p_game text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  if p_game not in ('lobby', 'tree', 'race') then raise exception 'bad_game'; end if;
+  update public.events set game = p_game where code = p_code and game <> p_game;
+end $$;
+
+/* ---------- Гучні гонки ---------- */
+
+-- Скільки балів треба до фінішу. Хто кричить на 65% гучності, доїде рівно за обраний час.
+create or replace function public.fy_race_target(p_seconds int) returns real
+language sql immutable set search_path = '' as $$ select (p_seconds * 0.65)::real $$;
+
+create or replace function public.fy_race_join(p_code text, p_id uuid, p_name text, p_look int) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_name text := left(trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 16);
+begin
+  if v_name = '' then raise exception 'no_name'; end if;
+  if not exists (select 1 from public.events where code = p_code) then raise exception 'no_event'; end if;
+  if exists (select 1 from public.racers where code = p_code and id = p_id and kicked) then raise exception 'kicked'; end if;
+  if not exists (select 1 from public.racers where code = p_code and id = p_id)
+     and (select count(*) from public.racers where code = p_code) >= 300 then raise exception 'race_full'; end if;
+  insert into public.racers (code, id, name, look) values (p_code, p_id, v_name, abs(coalesce(p_look, 0) % 1000))
+  on conflict (code, id) do update set name = excluded.name, look = excluded.look, seen = now();
+  return json_build_object('ok', true);
+end $$;
+
+-- Один запит телефона: надсилає свій результат і дізнається, що відбувається в гонці.
+-- p_score — сума від старту, а не приріст: загублений або повторений запит нічого не псує.
+create or replace function public.fy_race_tick(p_code text, p_id uuid, p_round int, p_score real, p_level real) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_game text; r public.races; me public.racers; v_run real; v_target real; v_total int; v_place int;
+begin
+  select game into v_game from public.events where code = p_code;
+  if not found then raise exception 'no_event'; end if;
+  select * into r from public.races where code = p_code;
+  if not found then r.round := 0; r.state := 'lobby'; r.start_at := now(); r.seconds := 60; end if;
+  v_run := extract(epoch from now() - r.start_at);
+  v_target := public.fy_race_target(r.seconds);
+
+  if r.state = 'run' and p_round = r.round and v_run > 0 then
+    -- за секунду не можна накричати більше ніж на секунду
+    update public.racers t set
+      seen = now(), level = least(1, greatest(0, p_level)),
+      score = greatest(t.score, least(p_score, v_run::real + 0.5, v_target)),
+      fin = case when least(p_score, v_run::real + 0.5) >= v_target then now() end
+    where t.code = p_code and t.id = p_id and not t.kicked and t.fin is null
+      and p_score <> 'NaN'::real and p_level <> 'NaN'::real;
+  else
+    update public.racers t set seen = now(), level = case when p_level between 0 and 1 then p_level else 0 end
+    where t.code = p_code and t.id = p_id;
+  end if;
+
+  select * into me from public.racers where code = p_code and id = p_id;
+  select count(*), 1 + count(*) filter (where (me.fin is null and t.fin is not null)
+      or (me.fin is not null and (t.fin < me.fin or (t.fin = me.fin and t.n < me.n)))
+      or (me.fin is null and t.fin is null and (t.score > me.score or (t.score = me.score and t.n < me.n))))
+    into v_total, v_place
+    from public.racers t where t.code = p_code and not t.kicked;
+  return json_build_object('game', v_game, 'round', r.round, 'state', r.state, 'run', v_run,
+    'seconds', r.seconds, 'target', v_target, 'total', v_total, 'joined', me.id is not null,
+    'kicked', coalesce(me.kicked, false), 'place', v_place, 'score', me.score, 'finished', me.fin is not null);
+end $$;
+
+create or replace function public.fy_race_state(p_code text, p_key text) returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare r public.races;
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  select * into r from public.races where code = p_code;
+  if not found then r.round := 0; r.state := 'lobby'; r.start_at := now(); r.seconds := 60; end if;
+  return json_build_object('round', r.round, 'state', r.state, 'seconds', r.seconds,
+    'run', extract(epoch from now() - r.start_at), 'target', public.fy_race_target(r.seconds),
+    'racers', coalesce((select json_agg(json_build_object('n', t.n, 'name', t.name, 'look', t.look,
+        'score', t.score, 'level', t.level, 'fin', extract(epoch from t.fin - r.start_at),
+        'on', t.seen > now() - interval '9 seconds') order by t.n)
+      from public.racers t where t.code = p_code and not t.kicked), '[]'::json));
+end $$;
+
+create or replace function public.fy_race_start(p_code text, p_key text, p_seconds int) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  if p_seconds is null or p_seconds not between 20 and 180 then raise exception 'bad_seconds'; end if;
+  -- хто закрив сторінку, той не займає доріжку; якщо повернеться, телефон запише його знову
+  delete from public.racers where code = p_code and not kicked and seen < now() - interval '45 seconds';
+  update public.racers set score = 0, level = 0, fin = null where code = p_code;
+  insert into public.races as r (code, round, state, start_at, seconds)
+  values (p_code, 1, 'run', now() + interval '6 seconds', p_seconds)
+  on conflict (code) do update set round = r.round + 1, state = 'run', start_at = excluded.start_at, seconds = excluded.seconds;
+end $$;
+
+-- 'done': показати переможців; 'lobby': зібрати гравців на нову гонку.
+create or replace function public.fy_race_stop(p_code text, p_key text, p_state text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  if p_state not in ('done', 'lobby') then raise exception 'bad_state'; end if;
+  update public.races set state = p_state where code = p_code;
+end $$;
+
+create or replace function public.fy_race_kick(p_code text, p_key text, p_n bigint) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  update public.racers set kicked = true where code = p_code and n = p_n;
+end $$;
+
 revoke execute on function
   public.fy_is_host(text, text), public.fy_create_event(text), public.fy_get_event(text),
   public.fy_add_photo(text, uuid, text, text, text), public.fy_list_photos(text, text, bigint),
   public.fy_photo_ids(text, text), public.fy_delete_photo(text, text, uuid),
-  public.fy_clear_event(text, text), public.fy_delete_event(text, text)
+  public.fy_clear_event(text, text), public.fy_delete_event(text, text),
+  public.fy_race_target(int), public.fy_set_game(text, text, text), public.fy_race_join(text, uuid, text, int),
+  public.fy_race_tick(text, uuid, int, real, real), public.fy_race_state(text, text),
+  public.fy_race_start(text, text, int), public.fy_race_stop(text, text, text), public.fy_race_kick(text, text, bigint)
 from public, anon, authenticated;
 
 grant execute on function
   public.fy_create_event(text), public.fy_get_event(text),
   public.fy_add_photo(text, uuid, text, text, text), public.fy_list_photos(text, text, bigint),
   public.fy_photo_ids(text, text), public.fy_delete_photo(text, text, uuid),
-  public.fy_clear_event(text, text), public.fy_delete_event(text, text)
+  public.fy_clear_event(text, text), public.fy_delete_event(text, text),
+  public.fy_set_game(text, text, text), public.fy_race_join(text, uuid, text, int),
+  public.fy_race_tick(text, uuid, int, real, real), public.fy_race_state(text, text),
+  public.fy_race_start(text, text, int), public.fy_race_stop(text, text, text), public.fy_race_kick(text, text, bigint)
 to anon;
 
 notify pgrst, 'reload schema';
