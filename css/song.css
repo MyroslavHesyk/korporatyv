@@ -1,0 +1,37 @@
+html,body{height:100%;overflow:hidden}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+body.idle{cursor:none}
+main{position:fixed;left:54vw;right:4vw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:1.6vh}
+#title{font-size:clamp(34px,min(5.6vw,12vh),190px);overflow-wrap:anywhere;text-shadow:0 .05em .4em #04102c}
+#title.long{font-size:clamp(28px,min(4vw,8.5vh),130px)}
+#artist{font-size:clamp(17px,min(2vw,3.8vh),64px);font-weight:550;text-wrap:balance;min-height:2.8em;text-shadow:0 0 .6em #04102c}
+#wave{width:100%;height:13vh;display:block}
+body[data-state=idle] #wave,body[data-state=empty] #wave{visibility:hidden}
+body[data-state=original] #title{animation:reveal .7s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes reveal{from{opacity:0;transform:scale(.6) rotate(-3deg)}}
+#ctl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:1vh}
+#ctl .main-btn{grid-column:1/3;font-size:clamp(19px,min(1.8vw,3.4vh),52px);padding:.75em}
+.big{padding:.85em .6em;border-radius:999px;background:#0a1a44e6;box-shadow:inset 0 0 0 2px #ffffff40;font-weight:650;font-size:clamp(16px,min(1.35vw,2.6vh),40px)}
+.big:hover{background:#1b3677}.big:disabled{opacity:.35;cursor:default}
+body:is([data-state=idle],[data-state=empty]) .big{display:none}
+body[data-state=ended] #orig{background:var(--cranberry)}
+#bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:7px;border-radius:18px;background:#071233f2;box-shadow:0 8px 30px #0008;transition:opacity .35s;width:max-content;max-width:96vw;z-index:3}
+body.idle #bar:not(:focus-within){opacity:0;pointer-events:none}
+#bar :is(button,a){padding:10px 15px;border-radius:12px;font-size:15px;font-weight:550;color:var(--frost);text-decoration:none;white-space:nowrap}#bar :is(button,a):hover{background:#ffffff1f}
+#net{position:fixed;left:20px;top:18px;padding:9px 15px;border-radius:12px;background:#5c1022;font-weight:550;z-index:5}
+#lib{margin:auto;border:0;border-radius:22px;padding:24px 26px;background:#0d1f52;color:var(--frost);width:min(94vw,860px);max-height:90vh;overflow:auto}
+#lib::backdrop{background:#020818c9}
+#lib header{display:flex;justify-content:space-between;align-items:center;gap:12px}#lib h2{font-size:30px}
+#lib button{padding:9px 15px;border-radius:11px;background:#ffffff1f;font-weight:600;font-size:15px}#lib button:hover{background:#ffffff33}
+#lib-note{color:var(--haze);font-size:15px;margin:4px 0 14px}
+#drop{border:2px dashed #ffffff59;border-radius:16px;padding:20px;text-align:center;display:grid;gap:12px;justify-items:center}#drop span{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#drop.over{border-color:var(--gold);background:#ffcb611f}#drop [data-act=folder]{background:var(--gold);color:#2a1700}#drop small{color:var(--haze);font-size:14px}
+#songs{list-style:none;padding:0;margin:14px 0}
+#songs li{padding:14px 0;border-bottom:1px solid #ffffff24;display:grid;grid-template-columns:1fr 1fr auto;gap:8px 10px;align-items:center}
+#songs input{width:100%;padding:8px 11px;border-radius:9px;border:1px solid #ffffff33;background:#0a1a44}
+#songs canvas{grid-column:1/4;width:100%;height:56px;display:block;cursor:grab;touch-action:none;border-radius:8px}
+#songs .row{grid-column:1/4;display:flex;gap:8px;align-items:center;flex-wrap:wrap}#songs .row span{color:var(--haze);font-size:14px;margin-right:auto}
+#songs .del{background:none!important;text-decoration:underline;text-underline-offset:3px}
+#wish{margin:6px 0 16px}#wish summary{cursor:pointer;font-weight:600}#wish ul{columns:2;padding:10px 0 0 18px;font-size:15px}#wish li{break-inside:avoid;margin-bottom:4px}#wish li.has{color:#7fe0a8;list-style:"✓ "}
+#lib footer{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-aspect-ratio:11/10){main{left:6vw;right:6vw;top:52vh;bottom:9vh;text-align:center}#wave{height:9vh}#artist{min-height:1.5em}#songs li{grid-template-columns:1fr}#songs :is(canvas,.row){grid-column:1}#wish ul{columns:1}}

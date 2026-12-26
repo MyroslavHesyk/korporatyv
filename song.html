@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Пісня навпаки: екран</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/song.css">
+</head>
+<body data-state="idle">
+<canvas id="stage" aria-hidden="true"></canvas>
+<main>
+  <h1 id="title" aria-live="polite">Пісня навпаки</h1>
+  <p id="artist">Вгадайте пісню, що грає задом наперед</p>
+  <canvas id="wave" aria-hidden="true"></canvas>
+  <div id="ctl">
+    <button class="main-btn" data-act="main" id="main">Перша пісня</button>
+    <button class="big" data-act="original" id="orig">Зіграти оригінал</button>
+    <button class="big" data-act="next" id="next">Наступна пісня</button>
+  </div>
+</main>
+<nav id="bar" aria-label="Керування екраном">
+  <button data-act="library">Бібліотека пісень</button>
+  <button data-act="full" title="F">На весь екран</button>
+  <a id="hub" href="./">До ігор</a>
+</nav>
+<p id="net" role="status" hidden></p>
+<dialog id="lib">
+  <header><h2>Бібліотека пісень</h2><button data-act="close" aria-label="Закрити бібліотеку">Закрити</button></header>
+  <p id="lib-note">Назви тут видно всім, хто бачить екран. Готуйте пісні до приходу гостей.</p>
+  <div id="drop"><b>Перетягніть сюди папку або файли з піснями</b><span><button data-act="folder">Вибрати папку</button><button data-act="files">Вибрати файли</button></span><small id="progress" role="status">Підходять MP3, M4A, WAV, OGG. Пісні лишаються в цьому браузері й нікуди не надсилаються</small></div>
+  <ul id="songs"></ul>
+  <details id="wish"><summary></summary><ul></ul></details>
+  <footer><button data-act="pack">Зберегти набір у файл</button><button data-act="reset">Грати всі спочатку</button></footer>
+  <input type="file" id="f-files" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.pisni" multiple hidden><input type="file" id="f-folder" webkitdirectory hidden>
+</dialog>
+<script type="module" src="js/song.js"></script>
+</body>
+</html>

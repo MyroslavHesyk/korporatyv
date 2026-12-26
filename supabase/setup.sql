@@ -23,7 +23,7 @@ create table if not exists public.photos (
 );
 create index if not exists photos_code_seq on public.photos (code, seq);
 
--- Яку гру зараз показує екран: lobby | tree | race | wish. Заходи, створені до появи ігор, лишаються ялинкою.
+-- Яку гру зараз показує екран: lobby | tree | race | wish | song. Заходи, створені до появи ігор, лишаються ялинкою.
 alter table public.events add column if not exists game text not null default 'tree';
 -- Що ведучий просить побажати; порожньо — стандартне запитання.
 alter table public.events add column if not exists prompt text not null default '';
@@ -180,7 +180,7 @@ create or replace function public.fy_set_game(p_code text, p_key text, p_game te
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
-  if p_game not in ('lobby', 'tree', 'race', 'wish') then raise exception 'bad_game'; end if;
+  if p_game not in ('lobby', 'tree', 'race', 'wish', 'song') then raise exception 'bad_game'; end if;
   update public.events set game = p_game where code = p_code and game <> p_game;
 end $$;
 

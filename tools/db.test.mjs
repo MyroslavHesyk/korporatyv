@@ -78,6 +78,7 @@ test('гру перемикає лише ведучий, новий захід �
   await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: 'race' });
   assert.equal(await game(), 'race');
   await assert.rejects(rpc('fy_set_game', { p_code: e.code, p_key: 'x', p_game: 'tree' }), /not_host/);
+  for (const g of ['lobby', 'tree', 'race', 'wish', 'song']) { await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: g }); assert.equal(await game(), g); }
   await assert.rejects(rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: 'poker' }), /bad_game/);
 });
 
