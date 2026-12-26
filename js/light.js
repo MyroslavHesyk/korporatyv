@@ -56,7 +56,7 @@ function aurora() { ctx.globalCompositeOperation = 'lighter'; for (let k = 0; k 
 let netT; function net(m, ms) { clearTimeout(netT); $('#net').hidden = !m; if (m) $('#net').textContent = m; if (ms) netT = setTimeout(() => net(''), ms); }
 function bang(t, text) { const el = $('#big'); el.className = ''; void el.offsetWidth; el.textContent = t; el.className = text ? 'hit text' : 'hit'; }
 const year = () => { const d = new Date(); return d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getMonth() ? 0 : d.getFullYear(); };
-function caption(title) { const t = cfg.t1 || title || 'Наше свято'; $('#title').textContent = t; $('#title').classList.toggle('long', t.length > 16); $('#line').textContent = cfg.t2 ?? (year() ? `З Новим ${year()} роком!` : 'Разом ми світимося яскравіше'); }
+function caption(title) { const t = cfg.t1 || title || 'Наше свято'; $('#title').textContent = t; $('#title').classList.toggle('long', t.length > 12); $('#line').textContent = cfg.t2 ?? (year() ? `З Новим ${year()} роком!` : 'Разом ми світимося яскравіше'); }
 function marks() { document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode)); document.querySelectorAll('[data-tempo]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.tempo === tempo)); }
 async function set(m, t) { const was = [mode, tempo]; mode = m; tempo = t; marks(); if (!demo) try { await api.lightSet(code, key, m, t); } catch { [mode, tempo] = was; marks(); net('Телефони не перемкнулися: немає зв’язку. Спробуйте ще раз', 4000); } }
 const pause = ms => new Promise(r => setTimeout(r, ms));

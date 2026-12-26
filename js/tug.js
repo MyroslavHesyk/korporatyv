@@ -9,7 +9,7 @@ let host = { state: () => api.tugState(code, key), start: () => api.tugStart(cod
 
 /* ---------- стан ---------- */
 const stage = $('#stage'), ctx = stage.getContext('2d'), people = new Map(), bits = [], flakes = [], gold = glow('#ffcb61', 256);
-let W = 1, H = 1, dpr = 1, wide = true, now = 0, state = 'lobby', round = -1, startAt = 0, pos = 0, aim = 0, winner = '', doneAt = 0, sky, G = {}, eff = { l: 0, r: 0 }, first = true, stopping = false, sound = true, audio, lastCount = 9, word = '', shift = 0, vel = 0, hidden = { l: 0, r: 0 }, star = {};
+let W = 1, H = 1, dpr = 1, wide = true, now = 0, state = 'lobby', round = -1, startAt = 0, pos = 0, aim = 0, winner = '', doneAt = 0, sky, G = {}, eff = { l: 0, r: 0 }, first = true, stopping = false, sound = true, audio, lastCount = 9, word = '', shift = 0, vel = 0, hidden = { l: 0, r: 0 }, star = {}; const swapAt = {};
 const run = () => now - startAt, side = t => [...people.values()].filter(p => p.team === t);
 
 function resize() {
@@ -22,7 +22,11 @@ function layout() {
   G = { d, rows, per, s: Math.min(H * (wide ? 0.29 : 0.2), d * (rows > 1 ? 3.4 : 3)), y: H * (wide ? 0.845 : 0.8), gap: W * 0.085, win: W * (wide ? 0.1 : 0.08) }; G.rope = G.y - G.s * 0.5 - (rows > 1 ? H * 0.012 : 0);
   for (const t of ['l', 'r']) {
     const cap = rows * per, list = side(t); let on = list.slice(0, cap); hidden[t] = Math.max(0, list.length - cap);
-    if (hidden[t]) { const top = new Set([...list].sort((a, b) => b.score - a.score || a.n - b.n).slice(0, cap)), stay = list.filter(p => top.has(p)); on = stay; }
+    if (hidden[t]) { // міняємо не частіше ніж одного за 1,5 с і лише коли той позаду справді сильніший, інакше біля каната була б метушня
+      const was = list.filter(p => p.shown).slice(0, cap); on = was.concat(list.filter(p => !was.includes(p)).slice(0, cap - was.length));
+      const weak = [...on].sort((a, b) => a.score - b.score)[0], strong = list.filter(p => !on.includes(p)).sort((a, b) => b.score - a.score)[0];
+      if (strong && strong.score > weak.score * 1.15 + 0.8 && now - (swapAt[t] || 0) > 1.5) { on[on.indexOf(weak)] = strong; strong.slot = weak.slot; strong.x = null; strong.a = 0; weak.slot = null; swapAt[t] = now; }
+    }
     const free = new Set(Array.from({ length: Math.max(on.length, 1) }, (_, i) => i)); for (const p of on) if (p.slot != null && free.has(p.slot)) free.delete(p.slot); else p.slot = null; for (const p of on) if (p.slot == null) { p.slot = Math.min(...free); free.delete(p.slot); }
     for (const p of list) p.shown = on.includes(p);
   }
@@ -37,7 +41,7 @@ function apply(s) {
   if (changed || hidden.l || hidden.r) layout(); first = false;
   const avg = (q, f) => q.length ? q.reduce((a, p) => a + p[f], 0) / q.length : 0, act = tm => side(tm).filter(p => p.on || p.score > 0), L = act('l'), R = act('r'); eff.lt = avg(L, 'level'); eff.rt = avg(R, 'level');
   for (const tm of ['l', 'r']) star[tm] = [...side(tm)].sort((a, b) => b.score - a.score)[0];
-  $('#wl').textContent = s.wins[0]; $('#wr').textContent = s.wins[1]; $('#cl').textContent = crowd(side('l').length); $('#cr').textContent = crowd(side('r').length);
+  $('#wl').textContent = s.wins[0]; $('#wr').textContent = s.wins[1]; $('#cl').textContent = crowd(side('l').length) + (hidden.l ? `, ${hidden.l} підтримують` : ''); $('#cr').textContent = crowd(side('r').length) + (hidden.r ? `, ${hidden.r} підтримують` : '');
   $('#panel .main-btn').disabled = !side('l').length || !side('r').length;
   if (s.state !== state) enter(s.state, s);
   // Рахуємо середню силу, тож більша команда не має переваги. Що далі, то менший відрив потрібен для перемоги.
@@ -77,7 +81,7 @@ function frame(ms) {
   names(list); ribbon(CX); snow(dt); particles(dt); hud(t, live); requestAnimationFrame(frame);
 }
 function place(p, dt, CX) {
-  const s = p.team === 'l' ? -1 : 1, i = G.rows > 1 ? p.slot / 2 : p.slot, lose = state === 'done' && p.team !== winner, tx = CX + s * ((state === 'lobby' ? W * (wide ? 0.115 : 0.13) : G.gap) + G.d * (i + 0.35)) + shift; if (p.x == null) p.x = CX + s * W * 0.62;
+  const s = p.team === 'l' ? -1 : 1, i = G.rows > 1 ? p.slot / 2 : p.slot, lose = state === 'done' && p.team !== winner, tx = CX + s * ((state === 'lobby' ? W * (wide ? 0.115 : 0.13) : G.gap) + G.d * (i + 0.35)) + shift; if (p.x == null) p.x = state === 'run' ? tx + s * W * 0.03 : CX + s * W * 0.62;
   const px = p.x; p.x += (tx - p.x) * ease(dt, state === 'lobby' ? 2.6 : 8); p.walk = Math.abs(p.x - px) / dt; p.lv += (p.level - p.lv) * ease(dt, 6); p.a = Math.min(1, p.a + dt * 1.5); p.down = Math.max(0, Math.min(1, (p.down || 0) + (lose && now - doneAt > 0.35 + (p.slot % 7) * 0.05 ? dt * 3.2 : -dt * 3)));
 }
 function figure(p, row) {
@@ -108,7 +112,7 @@ function names(list) { // над задніми та під передніми, 
   } ctx.globalAlpha = 1;
 }
 function crowdBehind(CX) { // хто не вмістився біля каната, підстрибує позаду
-  for (const t of ['l', 'r']) { const n = Math.min(24, hidden[t]); if (!n) continue; const s = t === 'l' ? -1 : 1; for (let i = 0; i < n; i++) { const x = CX + s * W * (0.14 + 0.34 * ((i * 0.618) % 1)), y = G.y - H * 0.075 - Math.abs(Math.sin(now * (3 + eff[t] * 5) + i * 1.9)) * H * 0.014; ctx.fillStyle = TEAM[t].deep; ctx.beginPath(); ctx.arc(x, y - H * 0.03, H * 0.011, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.roundRect(x - H * 0.012, y - H * 0.02, H * 0.024, H * 0.04, H * 0.01); ctx.fill(); } ctx.font = `650 ${Math.round(H * 0.022)}px Commissioner,sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = H * 0.005; ctx.strokeStyle = '#0a1432e6'; ctx.fillStyle = '#fff'; const x = CX + s * W * (wide ? 0.45 : 0.36), y = G.y - H * 0.13; ctx.strokeText(`ще ${hidden[t]}`, x, y); ctx.fillText(`ще ${hidden[t]}`, x, y); }
+  for (const t of ['l', 'r']) { const n = Math.min(24, hidden[t]); if (!n) continue; const s = t === 'l' ? -1 : 1; for (let i = 0; i < n; i++) { const x = CX + s * W * (0.14 + 0.34 * ((i * 0.618) % 1)), y = G.y - H * 0.075 - Math.abs(Math.sin(now * (3 + eff[t] * 5) + i * 1.9)) * H * 0.014; ctx.fillStyle = TEAM[t].deep; ctx.beginPath(); ctx.arc(x, y - H * 0.03, H * 0.011, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.roundRect(x - H * 0.012, y - H * 0.02, H * 0.024, H * 0.04, H * 0.01); ctx.fill(); } }
 }
 function hud(t, live) {
   $('#fl').style.transform = `scaleX(${Math.min(1, eff.l * 1.15)})`; $('#fr').style.transform = `scaleX(${Math.min(1, eff.r * 1.15)})`; if (state !== 'run') return; const n = Math.ceil(-t);
