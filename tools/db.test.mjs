@@ -130,3 +130,34 @@ test('гонка закрита для чужих', async () => {
   await assert.rejects(raw.query('select * from public.racers'), /permission denied/);
   assert.equal((await tick(e.code, randomUUID())).joined, false);
 });
+
+/* ---------- побажання ---------- */
+const wish = (code, body, over = {}) => rpc('fy_add_wish', { p_code: code, p_id: randomUUID(), p_body: body, p_name: '', p_device: randomUUID(), ...over });
+const sky = (e, after = 0, known = 0) => rpc('fy_list_wishes', { p_code: e.code, p_key: e.key, p_after: after, p_known: known });
+
+test('побажання: порядок, повтори, межі', async () => {
+  const e = await mk(), p_id = randomUUID();
+  await wish(e.code, '  Миру \n і   тепла ', { p_id, p_name: ' Оля ' }); await wish(e.code, 'дубль', { p_id }); await wish(e.code, 'я'.repeat(200));
+  const r = await sky(e);
+  assert.deepEqual([r.total, r.wishes[0].body, r.wishes[0].name, r.wishes[1].body.length, r.ids], [2, 'Миру і тепла', 'Оля', 60, null]);
+  assert.equal((await sky(e, r.wishes[0].seq, 1)).wishes.length, 1);
+  await assert.rejects(wish(e.code, ' \n '), /empty_wish/); await assert.rejects(wish('НЕМА', 'а'), /no_event/);
+  for (let i = 0; i < 10; i++) await wish(e.code, 'а' + i, { p_device: 'x' });
+  await assert.rejects(wish(e.code, 'ще', { p_device: 'x' }), /device_limit/);
+});
+
+test('побажання прибирає лише ведучий, екран дізнається про це', async () => {
+  const e = await mk(), o = await mk(), p_id = randomUUID(); await wish(e.code, 'а', { p_id }); await wish(e.code, 'б'); await wish(o.code, 'чуже');
+  const del = (key, p_ids) => rpc('fy_delete_wishes', { p_code: e.code, p_key: key, p_ids });
+  await assert.rejects(del(o.key, null), /not_host/); await assert.rejects(sky({ code: e.code, key: o.key }), /not_host/);
+  const last = (await sky(e)).wishes.at(-1).seq; await del(e.key, [p_id]);
+  assert.equal((await sky(e, last, 2)).ids.length, 1); assert.equal((await sky(e, last, 1)).ids, null);
+  await del(e.key, null); assert.equal((await sky(e)).total, 0); assert.equal((await sky(o)).total, 1);
+  await assert.rejects(raw.query('select * from public.wishes'), /permission denied/);
+});
+
+test('запитання змінює лише ведучий, гості його бачать', async () => {
+  const e = await mk(); await rpc('fy_set_prompt', { p_code: e.code, p_key: e.key, p_prompt: ' Чого бажаєте  собі? ' });
+  assert.equal((await rpc('fy_get_event', { p_code: e.code })).prompt, 'Чого бажаєте собі?');
+  await assert.rejects(rpc('fy_set_prompt', { p_code: e.code, p_key: 'x', p_prompt: 'а' }), /not_host/);
+});

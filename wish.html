@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Небо побажань: екран</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/wish.css">
+</head>
+<body data-qr="big">
+<canvas id="stage" aria-label="Нічне небо з побажаннями гостей"></canvas>
+<h1 id="ask-title"></h1>
+<aside id="panel">
+  <div id="qr"></div>
+  <p id="how">Наведіть камеру телефона, напишіть побажання і запустіть свій ліхтарик</p>
+  <p id="count" aria-live="polite"></p>
+</aside>
+<nav id="bar" aria-label="Керування екраном">
+  <button data-act="finale" title="Пробіл">Фінал</button>
+  <button data-act="prompt">Запитання</button>
+  <button data-act="qr" title="Q">QR-код</button>
+  <button data-act="sound" title="M">Звук</button>
+  <button data-act="full" title="F">На весь екран</button>
+  <button data-act="save">Зберегти побажання</button>
+  <button data-act="clear">Очистити небо</button>
+  <a id="hub" href="./">До ігор</a>
+</nav>
+<div id="pick" hidden><button data-act="back">Повернути в небо</button><button data-act="remove" class="danger">Прибрати</button></div>
+<p id="net" role="status" hidden></p>
+<dialog id="dlg-prompt"><h2>Що побажати?</h2><form method="dialog"><label for="ptext">Запитання бачать на екрані й у телефонах</label><input class="field" id="ptext" maxlength="90" autocomplete="off"><div id="ideas"></div><div class="row"><button value="no">Скасувати</button><button value="yes" id="psave">Зберегти</button></div></form></dialog>
+<dialog id="dlg-clear"><h2>Очистити небо?</h2><p>Усі побажання цього заходу зникнуть назавжди. QR-код залишиться той самий.</p><form method="dialog"><div class="row"><button value="no" autofocus>Залишити</button><button value="yes" class="danger">Очистити небо</button></div></form></dialog>
+<script type="module" src="js/wish.js"></script>
+</body>
+</html>

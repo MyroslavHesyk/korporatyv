@@ -2,4 +2,5 @@
 export const GAMES = {
   tree: { name: 'Фотоялинка', screen: 'screen.html', guest: 'tree.html', about: 'Гості роблять селфі та стають кульками на великій ялинці' },
   race: { name: 'Гучні гонки', screen: 'race.html', guest: 'race.html', about: 'Гості кричать у телефони, і їхні машинки мчать до фінішу' },
+  wish: { name: 'Небо побажань', screen: 'wish.html', guest: 'wish.html', about: 'Побажання гостей злітають у небо паперовими ліхтариками' },
 };

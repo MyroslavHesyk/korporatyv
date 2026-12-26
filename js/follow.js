@@ -9,9 +9,9 @@ export function goTo(game, code) { // game: ключ із GAMES або 'lobby'
   location.replace(new URL(`${GAMES[game]?.guest || './'}?${code}${live}`, location.href.split(/[?#]/)[0]));
 }
 /** Питає, яка гра йде; idle() каже, чи можна зараз забрати в людини сторінку. */
-export function follow(code, current, idle, every = 6000) {
+export function follow(code, current, idle, onEvent, every = 6000) {
   setInterval(async () => {
     if (document.hidden || !idle()) return;
-    try { const e = await api.getEvent(code); if (e && e.game !== current && idle()) goTo(e.game, code); } catch { /* немає зв'язку, спробуємо пізніше */ }
+    try { const e = await api.getEvent(code); if (e) onEvent?.(e); if (e && e.game !== current && idle()) goTo(e.game, code); } catch { /* немає зв'язку, спробуємо пізніше */ }
   }, every);
 }

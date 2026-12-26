@@ -23,8 +23,10 @@ create table if not exists public.photos (
 );
 create index if not exists photos_code_seq on public.photos (code, seq);
 
--- Яку гру зараз показує екран: lobby | tree | race. Заходи, створені до появи ігор, лишаються ялинкою.
+-- Яку гру зараз показує екран: lobby | tree | race | wish. Заходи, створені до появи ігор, лишаються ялинкою.
 alter table public.events add column if not exists game text not null default 'tree';
+-- Що ведучий просить побажати; порожньо — стандартне запитання.
+alter table public.events add column if not exists prompt text not null default '';
 
 create table if not exists public.races (
   code     text primary key references public.events(code) on delete cascade,
@@ -49,11 +51,23 @@ create table if not exists public.racers (
   primary key (code, id)
 ) with (fillfactor = 60);
 
+create table if not exists public.wishes (
+  id         uuid primary key,
+  code       text not null references public.events(code) on delete cascade,
+  seq        bigint generated always as identity,
+  body       text not null,
+  name       text not null default '',
+  device     text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists wishes_code_seq on public.wishes (code, seq);
+
 alter table public.events enable row level security;
 alter table public.photos enable row level security;
 alter table public.races  enable row level security;
 alter table public.racers enable row level security;
-revoke all on public.events, public.photos, public.races, public.racers from anon, authenticated;
+alter table public.wishes enable row level security;
+revoke all on public.events, public.photos, public.races, public.racers, public.wishes from anon, authenticated;
 
 create or replace function public.fy_is_host(p_code text, p_key text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -90,7 +104,7 @@ end $$;
 
 create or replace function public.fy_get_event(p_code text) returns json
 language sql stable security definer set search_path = '' as $$
-  select json_build_object('title', title, 'game', game) from public.events where code = p_code;
+  select json_build_object('title', title, 'game', game, 'prompt', prompt) from public.events where code = p_code;
 $$;
 
 create or replace function public.fy_add_photo(
@@ -166,7 +180,7 @@ create or replace function public.fy_set_game(p_code text, p_key text, p_game te
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
-  if p_game not in ('lobby', 'tree', 'race') then raise exception 'bad_game'; end if;
+  if p_game not in ('lobby', 'tree', 'race', 'wish') then raise exception 'bad_game'; end if;
   update public.events set game = p_game where code = p_code and game <> p_game;
 end $$;
 
@@ -272,6 +286,51 @@ begin
   update public.racers set kicked = true where code = p_code and n = p_n;
 end $$;
 
+/* ---------- Небо побажань ---------- */
+
+create or replace function public.fy_set_prompt(p_code text, p_key text, p_prompt text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  update public.events set prompt = left(trim(regexp_replace(coalesce(p_prompt, ''), '\s+', ' ', 'g')), 90) where code = p_code;
+end $$;
+
+create or replace function public.fy_add_wish(p_code text, p_id uuid, p_body text, p_name text, p_device text) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_body text := left(trim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g')), 60);
+begin
+  if v_body = '' then raise exception 'empty_wish'; end if;
+  perform 1 from public.events where code = p_code for update;   -- черга, як у фото: екран нічого не пропустить
+  if not found then raise exception 'no_event'; end if;
+  if exists (select 1 from public.wishes where id = p_id) then return json_build_object('ok', true); end if;
+  if (select count(*) from public.wishes where code = p_code) >= 600 then raise exception 'sky_full'; end if;
+  if (select count(*) from public.wishes where code = p_code and device = left(p_device, 40)) >= 10 then raise exception 'device_limit'; end if;
+  insert into public.wishes (id, code, body, name, device)
+  values (p_id, p_code, v_body, left(trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 24), left(coalesce(p_device, ''), 40));
+  return json_build_object('ok', true);
+end $$;
+
+-- Нові побажання після p_after; ids повертається, коли екран знає не ту кількість (щось видалили).
+create or replace function public.fy_list_wishes(p_code text, p_key text, p_after bigint, p_known int) returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare v_total int; v_new int;
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  select count(*), count(*) filter (where seq > p_after) into v_total, v_new from public.wishes where code = p_code;
+  return json_build_object('total', v_total,
+    'wishes', coalesce((select json_agg(json_build_object('id', w.id, 'seq', w.seq, 'body', w.body, 'name', w.name) order by w.seq)
+      from public.wishes w where w.code = p_code and w.seq > p_after), '[]'::json),
+    'ids', case when v_total - v_new <> p_known then coalesce((select json_agg(w.id) from public.wishes w where w.code = p_code), '[]'::json) end);
+end $$;
+
+-- p_ids = null: прибрати всі.
+create or replace function public.fy_delete_wishes(p_code text, p_key text, p_ids uuid[]) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  delete from public.wishes where code = p_code and (p_ids is null or id = any(p_ids));
+end $$;
+
 revoke execute on function
   public.fy_is_host(text, text), public.fy_create_event(text), public.fy_get_event(text),
   public.fy_add_photo(text, uuid, text, text, text), public.fy_list_photos(text, text, bigint),
@@ -279,7 +338,9 @@ revoke execute on function
   public.fy_clear_event(text, text), public.fy_delete_event(text, text),
   public.fy_race_target(int), public.fy_set_game(text, text, text), public.fy_race_join(text, uuid, text, int),
   public.fy_race_tick(text, uuid, int, real, real), public.fy_race_state(text, text),
-  public.fy_race_start(text, text, int), public.fy_race_stop(text, text, text), public.fy_race_kick(text, text, bigint)
+  public.fy_race_start(text, text, int), public.fy_race_stop(text, text, text), public.fy_race_kick(text, text, bigint),
+  public.fy_set_prompt(text, text, text), public.fy_add_wish(text, uuid, text, text, text),
+  public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[])
 from public, anon, authenticated;
 
 grant execute on function
@@ -289,7 +350,9 @@ grant execute on function
   public.fy_clear_event(text, text), public.fy_delete_event(text, text),
   public.fy_set_game(text, text, text), public.fy_race_join(text, uuid, text, int),
   public.fy_race_tick(text, uuid, int, real, real), public.fy_race_state(text, text),
-  public.fy_race_start(text, text, int), public.fy_race_stop(text, text, text), public.fy_race_kick(text, text, bigint)
+  public.fy_race_start(text, text, int), public.fy_race_stop(text, text, text), public.fy_race_kick(text, text, bigint),
+  public.fy_set_prompt(text, text, text), public.fy_add_wish(text, uuid, text, text, text),
+  public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[])
 to anon;
 
 notify pgrst, 'reload schema';

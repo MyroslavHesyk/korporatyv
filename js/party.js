@@ -4,6 +4,7 @@ import { drawQr } from './qr.js';
 import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow } from './art.js';
 import { makeSlots } from './layout.js';
 import { drawCar } from './cars.js';
+import { drawLantern, measure, softLight } from './lantern.js';
 
 const $ = s => document.querySelector(s), [code = '', key = ''] = location.hash.slice(1).split('.');
 const POSTER = {
@@ -20,6 +21,10 @@ const POSTER = {
     g.fillStyle = '#ffffff47'; for (let i = 1; i < 5; i++) for (let x = (i * 37) % 60 - 60; x < W; x += W * 0.2) g.fillRect(x, top + lh * i, W * 0.1, H * 0.005);
     [[2, 0.62], [5, 0.34], [16, 0.72], [23, 0.45]].forEach(([look, x], i) => drawCar(g, look, W * x, top + lh * (i + 0.86), Math.min(lh * 1.75, W * 0.42), 0.4, { tilt: -0.04, beam: 0.9 }));
   },
+  wish(g, W, H) {
+    g.drawImage(drawBackdrop(W, H, H * 0.82), 0, 0); const h = softLight();
+    [['Моря', 0.24, 0.16, 0.05, 3], ['Миру', 0.76, 0.13, 0.062, 1], ['Здоров’я', 0.3, 0.4, 0.075, 0], ['Кохання', 0.74, 0.47, 0.066, 2]].forEach(([t, x, y, u, pal]) => { const m = measure(t); u = Math.min(u * H, W * 0.42 / m.w); const c = drawLantern(m, u, pal), s = m.w * u * 2.4; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.4; g.drawImage(h, x * W - s / 2, y * H - s / 2, s, s); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(c, x * W - c.width / 2, y * H - c.height / 2); });
+  },
 };
 function paint() {
   const k = Math.min(2, devicePixelRatio || 1), size = c => { c.width = c.clientWidth * k; c.height = c.clientHeight * k; return [c.getContext('2d'), c.width, c.height]; };
@@ -32,7 +37,7 @@ for (const [id, game] of Object.entries(GAMES)) {
 }
 $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
 drawQr($('#qr'), new URL(`s/?${code}`, location.href.split(/[?#]/)[0]).href);
-paint(); let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(paint, 200); });
+paint(); document.fonts.load('400 40px "Yeseva One"', 'Їa').then(paint, () => {}); let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(paint, 200); });
 navigator.wakeLock?.request('screen').catch(() => {});
 
 function net(t) { $('#net').hidden = !t; $('#net').textContent = t; }
