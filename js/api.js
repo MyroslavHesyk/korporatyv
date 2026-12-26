@@ -41,6 +41,14 @@ export const addWish = (code, id, body, name, device) => rpc('fy_add_wish', { p_
 export const listWishes = (code, key, after, known) => rpc('fy_list_wishes', { p_code: code, p_key: key, p_after: after, p_known: known });
 export const deleteWishes = (code, key, ids) => rpc('fy_delete_wishes', { p_code: code, p_key: key, p_ids: ids });
 
+export const songList = lib => rpc('fy_song_list', { p_lib: lib });
+export const songAudio = (lib, id) => rpc('fy_song_audio', { p_lib: lib, p_id: id }, 60000);
+
+// Ключ закритої бібліотеки пісень. Приходить у посиланні ведучого (третя частина після #) і запам'ятовується.
+export function songKey(fresh) {
+  try { if (fresh) localStorage.fySongKey = fresh; return localStorage.fySongKey || ''; } catch { return fresh || ''; }
+}
+
 // Захід зберігається в браузері ведучого, щоб повернутися до нього пізніше.
 const STORE = 'foto-yalynka-events';
 export function savedEvents() {

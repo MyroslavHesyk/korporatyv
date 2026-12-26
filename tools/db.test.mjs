@@ -162,3 +162,14 @@ test('запитання змінює лише ведучий, гості йог
   assert.equal((await rpc('fy_get_event', { p_code: e.code })).prompt, 'Чого бажаєте собі?');
   await assert.rejects(rpc('fy_set_prompt', { p_code: e.code, p_key: 'x', p_prompt: 'а' }), /not_host/);
 });
+
+test('бібліотека пісень відкривається лише за ключем', async () => {
+  await raw.exec('reset role'); await raw.exec(`insert into public.song_keys values (encode(sha256(convert_to('ключ', 'UTF8')), 'hex'))`); await raw.exec('set role anon');
+  const p_id = randomUUID(), put = (p_lib, over = {}) => rpc('fy_song_put', { p_lib, p_id, p_title: 'Пісня', p_artist: 'Хтось', p_cut: 20, p_dur: 40, p_peaks: JSON.stringify([0, 1]), p_audio: 'AAAA', ...over });
+  await assert.rejects(put('x'), /bad_lib/); await assert.rejects(put(null), /bad_lib/); await assert.rejects(put('ключ', { p_audio: '<b>' }), /bad_audio/); await put('ключ'); await put('ключ', { p_title: 'Нова назва' });
+  const l = await rpc('fy_song_list', { p_lib: 'ключ' }); assert.deepEqual([l.length, l[0].title, l[0].peaks, l[0].audio], [1, 'Нова назва', [0, 1], undefined]);
+  assert.equal(await rpc('fy_song_audio', { p_lib: 'ключ', p_id }), 'AAAA');
+  for (const f of ['fy_song_audio', 'fy_song_drop']) await assert.rejects(rpc(f, { p_lib: '', p_id }), /bad_lib/); await assert.rejects(rpc('fy_song_list', { p_lib: '' }), /bad_lib/);
+  for (const t of ['songs', 'song_keys']) await assert.rejects(raw.query(`select * from public.${t}`), /permission denied/); await assert.rejects(rpc('fy_song_check', { p_lib: 'ключ' }), /permission denied/);
+  await rpc('fy_song_drop', { p_lib: 'ключ', p_id }); assert.equal((await rpc('fy_song_list', { p_lib: 'ключ' })).length, 0);
+});

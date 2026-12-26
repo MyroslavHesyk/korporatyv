@@ -10,14 +10,14 @@ const [code = '', key = ''] = demo ? [] : location.hash.slice(1).split('.'), sle
 /* ---------- гра ---------- */
 let songs = [], cur = null, state = 'idle', job = 0, ac = null, out = null, an = null, src = null, t0 = 0, dur = 1;
 const audio = () => { if (!ac) { ac = new AudioContext(); out = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.75; out.connect(an).connect(ac.destination); } ac.resume(); return ac; };
-const decode = async s => s.demo ? synth(s.demo) : audio().decodeAudioData(await (await audioOf(s.id)).arrayBuffer());
+const decode = async s => s.demo ? synth(s.demo) : audio().decodeAudioData(await (s.blob || await audioOf(s.id)).arrayBuffer());
 
-const LABEL = { empty: 'Додати пісні', idle: 'Перша пісня', loading: 'Ставимо платівку…', reverse: 'Зупинити', ended: 'Зіграти ще раз', original: 'Зупинити', done: 'Наступна пісня' };
+const LABEL = { empty: 'Додати пісні', idle: 'Перша пісня', loading: 'Ставимо платівку…', reverse: 'Зупинити', ended: 'Зіграти ще раз', original: 'Зупинити', done: 'Наступна пісня', over: 'Почати спочатку' };
 function show(s) {
-  state = s; document.body.dataset.state = s; const known = s === 'original' || s === 'done', number = `Пісня ${songs.filter(x => x.played).length} з ${songs.length}`;
-  const h = known ? cur.title : { idle: 'Пісня навпаки', empty: 'Пісня навпаки', loading: 'Слухаємо…', reverse: 'Що це за пісня?', ended: 'Ну що, вгадали?' }[s];
+  state = s; document.body.dataset.state = s; const known = s === 'original' || s === 'done', number = `Пісня ${active().length - left().length} з ${active().length}`;
+  const h = known ? cur.title : { idle: 'Пісня навпаки', empty: 'Пісня навпаки', over: 'Усі пісні зіграно!', loading: 'Слухаємо…', reverse: 'Що це за пісня?', ended: 'Ну що, вгадали?' }[s];
   $('#title').textContent = h; $('#title').classList.toggle('long', h.length > 16);
-  $('#artist').textContent = known ? cur.artist : { idle: 'Вгадайте пісню, що грає задом наперед', empty: 'Додайте пісні зі свого комп’ютера, і гра сама розверне їхні приспіви' }[s] || number;
+  $('#artist').textContent = known ? cur.artist : { over: 'Жодна не повторилася. Можна почати коло заново', idle: 'Вгадайте пісню, що грає задом наперед', empty: 'Додайте пісні зі свого комп’ютера, і гра сама розверне їхні приспіви' }[s] || number;
   $('#main').textContent = LABEL[s]; $('#main').disabled = s === 'loading'; $('#orig').disabled = s === 'loading' || s === 'original'; $('#next').disabled = s === 'loading';
   $('#orig').textContent = s === 'done' ? 'Оригінал ще раз' : 'Зіграти оригінал'; $('#next').textContent = s === 'done' ? 'Ще раз навпаки' : 'Наступна пісня'; $('#next').dataset.act = s === 'done' ? 'again' : 'next';
 }
@@ -31,8 +31,8 @@ const range = (s, d) => { const len = Math.min(s.len, d); return [Math.min(s.fro
 
 async function next() {
   if (!songs.length) return demo ? 0 : library(); if (state === 'loading') return;
-  let pool = songs.filter(s => !s.played); if (!pool.length) { songs.forEach(s => { s.played = false; save(s); }); pool = songs.filter(s => s !== cur || songs.length === 1); }
-  const s = pool[Math.floor(Math.random() * pool.length)], id = ++job; stopSound(); audio(); cur = s; s.played = true; save(s); show('loading');
+  const pool = left(); if (!pool.length) { stopSound(); job++; cur = null; return show('over'); } // сама гра нічого не повторює
+  const s = pool[Math.floor(Math.random() * pool.length)], id = ++job; stopSound(); audio(); cur = s; mark([...played(), s.id]); show('loading');
   try {
     const [buf] = await Promise.all([decode(s), sleep(1100)]); if (id !== job) return; const [a, b] = range(s, buf.duration); Object.assign(run, { buf, gain: gainFor(buf, a, b), rev: slice(ac, buf, a, b, true), a, b }); reverse();
   } catch { songs = songs.filter(x => x !== s); show(songs.length ? 'idle' : 'empty'); net(`Не вдалося відкрити «${s.title}». Додайте цей файл ще раз у бібліотеці`, 7000); }
@@ -40,13 +40,19 @@ async function next() {
 const run = {};
 function reverse() { show('reverse'); playBuffer(run.rev, run.gain, 0, () => show('ended')); }
 function original() { show('original'); confetti(); playBuffer(run.buf, run.gain, run.a, () => show('done')); }
+/* ---------- що вже грало на цьому заході ---------- */
+const PLAYED = `fyPlayed:${demo ? 'demo' : code}`; let memory = [];
+const played = () => { try { return demo ? memory : JSON.parse(localStorage[PLAYED] || '[]'); } catch { return memory; } };
+function mark(list) { memory = list; if (!demo) try { localStorage[PLAYED] = JSON.stringify(list); } catch { /* приватний режим: пам'ятаємо до закриття вкладки */ } }
+const active = () => songs.filter(s => !s.off), left = () => { const p = new Set(played()); return active().filter(s => !p.has(s.id)); };
+
 const actions = {
-  main() { ({ empty: library, idle: next, done: next, ended: reverse, loading() {}, reverse() { stopSound(); show('ended'); }, original() { stopSound(0.6); show('done'); } })[state](); },
+  main() { ({ over() { mark([]); next(); }, empty: library, idle: next, done: next, ended: reverse, loading() {}, reverse() { stopSound(); show('ended'); }, original() { stopSound(0.6); show('done'); } })[state](); },
   again() { if (cur && run.rev && state !== 'loading') reverse(); }, original() { if (cur && run.buf && !['loading', 'original', 'idle'].includes(state)) original(); }, next,
   full() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}); },
   library, close() { $('#lib').close(); }, folder() { $('#f-folder').click(); }, files() { $('#f-files').click(); },
   async pack() { if (!songs.length) return; note('Готуємо файл…'); try { const a = document.createElement('a'); a.href = URL.createObjectURL(await pack(songs)); a.download = 'nabir.pisni'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); note('Набір збережено. На іншому комп’ютері перетягніть цей файл у бібліотеку'); } catch { note('Не вдалося зібрати файл. Можливо, на диску мало місця'); } },
-  reset() { songs.forEach(s => { s.played = false; save(s); }); note('Тепер у грі знову всі пісні'); },
+  reset() { mark([]); if (state === 'over') show('idle'); note('Тепер у грі знову всі пісні'); },
 };
 document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a && !a.disabled) { a.blur(); actions[a.dataset.act](); } });
 document.addEventListener('keydown', e => {
@@ -69,15 +75,16 @@ function row(s) {
   const li = document.createElement('li'); li.innerHTML = '<input class="t" aria-label="Назва" placeholder="Назва"><input class="a" aria-label="Виконавець" placeholder="Виконавець"><button class="del">Видалити</button><canvas aria-label="Уривок пісні. Перетягніть, щоб змінити"></canvas><div class="row"><span></span><select class="field" aria-label="Довжина уривка" style="width:auto;padding:7px 10px;font-size:15px"></select><button class="find">Знайти приспів</button><button class="p1">Слухати</button><button class="p2">Навпаки</button></div>';
   const q = x => li.querySelector(x), c = q('canvas'), info = () => { q('span').textContent = `Уривок ${mmss(s.from)}–${mmss(s.from + s.len)} з ${mmss(s.dur)}`; };
   q('.t').value = s.title; q('.a').value = s.artist; q('.t').onchange = e => { s.title = e.target.value.trim() || s.title; save(s); }; q('.a').onchange = e => { s.artist = e.target.value.trim(); save(s); };
-  for (const n of [15, 20, 25, 30, 40, 60]) q('select').add(new Option(`${n} с`, n, false, n === s.len));
+  for (const n of [...new Set([15, 20, 25, 30, 40, 60, s.len])].sort((a, b) => a - b)) q('select').add(new Option(`${Math.round(n)} с`, n, n === s.len, n === s.len));
   c.paint = () => { const k = devicePixelRatio || 1, W = c.width = c.clientWidth * k, H = c.height = 56 * k, g = c.getContext('2d'), n = s.peaks.length, a = s.from / s.dur * W, b = (s.from + s.len) / s.dur * W; g.fillStyle = '#ffcb6130'; g.fillRect(a, 0, b - a, H); for (let i = 0; i < n; i++) { const x = i / n * W, h = Math.max(1, s.peaks[i] * H * 0.9); g.fillStyle = x >= a && x <= b ? '#ffcb61' : '#6f8cc4'; g.fillRect(x, (H - h) / 2, Math.max(1, W / n * 0.7), h); } g.fillStyle = '#fff'; g.fillRect(a, 0, 2 * k, H); g.fillRect(b - 2 * k, 0, 2 * k, H); info(); };
   const move = t => { s.from = Math.max(0, Math.min(s.dur - s.len, t)); c.paint(); }; let grab = null;
   c.onpointerdown = e => { const t = e.offsetX / c.clientWidth * s.dur; c.setPointerCapture(e.pointerId); if (t < s.from || t > s.from + s.len) move(t - s.len / 2); grab = t - s.from; }; c.onpointermove = e => { if (grab !== null) move(e.offsetX / c.clientWidth * s.dur - grab); }; c.onpointerup = c.onpointercancel = () => { if (grab !== null) { grab = null; save(s); } };
-  q('select').onchange = e => { s.len = Math.min(+e.target.value, Math.floor(s.dur)); move(s.from); save(s); };
+  q('select').onchange = e => { s.len = Math.min(+e.target.value, s.dur); move(s.from); save(s); };
   const buffer = async () => { if (heard?.s !== s) heard = { s, buf: await decode(s) }; return heard.buf; };
   const listen = async rev => { const b = li.querySelector(rev ? '.p2' : '.p1'); if (li.dataset.on) { stopSound(); return off(); } try { audio(); const buf = await buffer(), [x, y] = range(s, buf.duration); document.querySelectorAll('#songs li').forEach(o => o.off?.()); li.dataset.on = 1; b.textContent = 'Зупинити'; playBuffer(slice(ac, buf, x, y, rev), gainFor(buf, x, y), 0, off); } catch { note(`Не вдалося відкрити «${s.title}»`); } };
   const off = li.off = () => { delete li.dataset.on; q('.p1').textContent = 'Слухати'; q('.p2').textContent = 'Навпаки'; }; q('.p1').onclick = () => listen(false); q('.p2').onclick = () => listen(true);
   q('.find').onclick = async e => { const b = e.target; b.disabled = true; try { move(findChorus(await buffer(), s.len)); save(s); } finally { b.disabled = false; } };
+  if (s.lib) { const b = q('.del'), t = () => { b.textContent = s.off ? 'Повернути в гру' : 'Не грати'; li.style.opacity = s.off ? 0.5 : 1; }; t(); b.onclick = () => { s.off = !s.off; save(s); t(); }; return li; }
   let sure = 0; q('.del').onclick = async e => { if (!sure) { e.target.textContent = 'Точно видалити?'; sure = setTimeout(() => { sure = 0; e.target.textContent = 'Видалити'; }, 3000); return; } clearTimeout(sure); await dropSong(s.id); songs = songs.filter(x => x !== s); stopSound(); list(); }; return li;
 }
 let adding = false;
@@ -89,10 +96,10 @@ async function add(files) {
       note(`Додаємо ${i + 1} з ${good.length}: ${f.name}`); await sleep(20);
       try {
         const set = /\.pisni$/i.test(f.name) ? await unpack(f) : null;
-        if (set) { for (const [s, blob] of set) { if (songs.some(x => x.id === s.id)) { same++; continue; } Object.assign(s, { played: false, added: Date.now() + n }); await putSong(s, blob); songs.push(s); n++; } list(); continue; }
+        if (set) { for (const [s, blob] of set) { if (songs.some(x => x.id === s.id)) { same++; continue; } Object.assign(s, { added: Date.now() + n }); await putSong(s, blob); songs.push(s); n++; } list(); continue; }
         const id = `${f.name}:${f.size}`; if (songs.some(x => x.id === id)) { same++; continue; }
         const bytes = await f.arrayBuffer(), blob = new Blob([bytes], { type: f.type || 'audio/mpeg' }), buf = await ac.decodeAudioData(bytes); // Blob копіює байти до того, як декодер їх забере
-        const len = Math.min(LEN, Math.floor(buf.duration)) || 1, s = { id, ...nameFromFile(f.name), dur: buf.duration, len, from: findChorus(buf, len), peaks: peaks(buf), played: false, added: Date.now() + n };
+        const len = Math.min(LEN, Math.floor(buf.duration)) || 1, s = { id, ...nameFromFile(f.name), dur: buf.duration, len, from: findChorus(buf, len), peaks: peaks(buf), added: Date.now() + n };
         await putSong(s, blob); songs.push(s); n++; list();
       } catch (e) { bad.push(f.name); if (e?.name === 'QuotaExceededError') { note('У браузері скінчилося місце для пісень. Звільніть місце на диску або додайте менше файлів'); return; } }
     }
@@ -145,11 +152,29 @@ function net(m, ms) { $('#net').hidden = !m; if (m) $('#net').textContent = m; i
 let idle; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 3000); }; addEventListener('pointermove', wake); addEventListener('keydown', wake);
 let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(resize, 200); });
 
+/** Підтягує уривки із закритої бібліотеки. Після першого разу вони вже в браузері, інтернет не потрібен. */
+async function sync() {
+  const lib = api.songKey(); if (!lib) return;
+  const tell = t => { if (['idle', 'empty', 'over'].includes(state)) $('#artist').textContent = t; };
+  try {
+    const list = await api.songList(lib), ids = new Set(list.map(s => 'lib:' + s.id)); let missing = list.filter(s => !songs.some(x => x.id === 'lib:' + s.id)), n = missing.length, failed = 0, done = 0;
+    for (const s of songs.filter(s => s.lib && !ids.has(s.id))) { await dropSong(s.id); songs = songs.filter(x => x !== s); }
+    await Promise.all([0, 1, 2].map(async () => {
+      for (let s; (s = missing.shift());) try {
+        const blob = new Blob([Uint8Array.from(atob(await api.songAudio(lib, s.id)), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), info = { id: 'lib:' + s.id, lib: true, title: s.title, artist: s.artist, dur: s.dur, len: s.cut, from: 0, peaks: s.peaks, added: Date.now() };
+        await putSong(info, blob).catch(() => { info.blob = blob; }); songs.push(info); if (state === 'empty') show('idle'); tell(`Готуємо пісні: ${++done} з ${n}`);
+      } catch { failed++; }
+    }));
+    if (failed) { net(`Не завантажено пісень: ${failed}. Пробуємо ще раз`, 5000); setTimeout(sync, 6000); }
+    if (['idle', 'empty'].includes(state)) show(songs.length ? 'idle' : 'empty');
+  } catch (e) { if (e.message === 'bad_lib') return net('Ключ бібліотеки пісень не підходить. Відкрийте посилання з правильним ключем', 8000); if (!songs.length) net('Не вдалося отримати пісні: немає зв’язку. Пробуємо ще раз', 5000); setTimeout(sync, 8000); }
+}
 async function boot() {
   if (demo) { songs = await Promise.all(DEMO.map(async (d, i) => { const buf = await synth(d); return { id: 'd' + i, title: d.title, artist: d.artist, demo: d, dur: buf.duration, len: LEN, from: 0, peaks: peaks(buf) }; })); $('[data-act=library]').hidden = true; }
   else { $('#hub').href = `party.html${location.search}#${code}.${key}`; try { songs = await allSongs(); } catch { net('Браузер не дає зберігати пісні. Відкрийте сайт у звичайному, не приватному вікні'); } }
   await Promise.race([document.fonts.load('400 40px "Yeseva One"', '?Їa'), sleep(2500)]).catch(() => {}); show(songs.length ? 'idle' : 'empty'); resize(); wake(); requestAnimationFrame(frame);
   const lock = () => navigator.wakeLock?.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });
+  if (!demo) sync();
   if (!demo) for (let i = 0; i < 20; i++) try { await api.setGame(code, key, 'song'); break; } catch (e) { if (e.message === 'not_host') { net('Цей захід видалено або посилання неповне. Відкрийте екран зі списку заходів'); break; } await sleep(3000); }
 }
 boot();

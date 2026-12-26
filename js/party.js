@@ -6,7 +6,8 @@ import { makeSlots } from './layout.js';
 import { drawCar } from './cars.js';
 import { drawLantern, measure, softLight } from './lantern.js';
 
-const $ = s => document.querySelector(s), [code = '', key = ''] = location.hash.slice(1).split('.');
+const $ = s => document.querySelector(s), [code = '', key = '', songs = ''] = location.hash.slice(1).split('.');
+if (songs) { api.songKey(songs); history.replaceState(null, '', `${location.pathname}${location.search}#${code}.${key}`); } // ключ пісень запам'ятали, на екрані він не потрібен
 const POSTER = {
   tree(g, W, H) {
     const wide = W > H * 1.15, h = H * (wide ? 0.8 : 0.74), x = wide ? W * 0.74 : W / 2, y = H * 0.09; g.drawImage(drawBackdrop(W, H, y + h), 0, 0);

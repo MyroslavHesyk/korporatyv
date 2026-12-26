@@ -62,12 +62,28 @@ create table if not exists public.wishes (
 );
 create index if not exists wishes_code_seq on public.wishes (code, seq);
 
+-- Закрита бібліотека уривків для «Пісні навпаки». Ключ знає лише власник сайту, у базі лежить його sha256:
+--   insert into public.song_keys values (encode(sha256(convert_to('КЛЮЧ', 'UTF8')), 'hex'));
+create table if not exists public.song_keys (key_hash text primary key);
+create table if not exists public.songs (
+  id     uuid primary key,
+  title  text not null,
+  artist text not null default '',
+  cut    real not null,                      -- скільки секунд від початку грає навпаки
+  dur    real not null,
+  peaks  json not null default '[]',
+  audio  text not null,                      -- MP3 у base64
+  added  timestamptz not null default now()
+);
+
 alter table public.events enable row level security;
 alter table public.photos enable row level security;
 alter table public.races  enable row level security;
 alter table public.racers enable row level security;
 alter table public.wishes enable row level security;
-revoke all on public.events, public.photos, public.races, public.racers, public.wishes from anon, authenticated;
+alter table public.songs enable row level security;
+alter table public.song_keys enable row level security;
+revoke all on public.events, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys from anon, authenticated;
 
 create or replace function public.fy_is_host(p_code text, p_key text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -331,6 +347,48 @@ begin
   delete from public.wishes where code = p_code and (p_ids is null or id = any(p_ids));
 end $$;
 
+/* ---------- Пісня навпаки: закрита бібліотека ---------- */
+
+create or replace function public.fy_song_check(p_lib text) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.song_keys where key_hash = encode(sha256(convert_to(coalesce(p_lib, ''), 'UTF8')), 'hex')) then
+    raise exception 'bad_lib';
+  end if;
+end $$;
+
+create or replace function public.fy_song_list(p_lib text) returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.fy_song_check(p_lib);
+  return coalesce((select json_agg(json_build_object('id', id, 'title', title, 'artist', artist, 'cut', cut, 'dur', dur, 'peaks', peaks) order by added, id) from public.songs), '[]'::json);
+end $$;
+
+create or replace function public.fy_song_audio(p_lib text, p_id uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.fy_song_check(p_lib);
+  return (select audio from public.songs where id = p_id);
+end $$;
+
+create or replace function public.fy_song_put(p_lib text, p_id uuid, p_title text, p_artist text, p_cut real, p_dur real, p_peaks json, p_audio text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform public.fy_song_check(p_lib);
+  if length(p_audio) > 4000000 or p_audio !~ '^[A-Za-z0-9+/]+=*$' then raise exception 'bad_audio'; end if;
+  if (select count(*) from public.songs) >= 150 then raise exception 'lib_full'; end if;
+  insert into public.songs (id, title, artist, cut, dur, peaks, audio)
+  values (p_id, left(p_title, 80), left(coalesce(p_artist, ''), 80), p_cut, p_dur, p_peaks, p_audio)
+  on conflict (id) do update set title = excluded.title, artist = excluded.artist, cut = excluded.cut, dur = excluded.dur, peaks = excluded.peaks, audio = excluded.audio;
+end $$;
+
+create or replace function public.fy_song_drop(p_lib text, p_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform public.fy_song_check(p_lib);
+  delete from public.songs where id = p_id;
+end $$;
+
 revoke execute on function
   public.fy_is_host(text, text), public.fy_create_event(text), public.fy_get_event(text),
   public.fy_add_photo(text, uuid, text, text, text), public.fy_list_photos(text, text, bigint),
@@ -340,7 +398,10 @@ revoke execute on function
   public.fy_race_tick(text, uuid, int, real, real), public.fy_race_state(text, text),
   public.fy_race_start(text, text, int), public.fy_race_stop(text, text, text), public.fy_race_kick(text, text, bigint),
   public.fy_set_prompt(text, text, text), public.fy_add_wish(text, uuid, text, text, text),
-  public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[])
+  public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[]),
+  public.fy_song_check(text),
+  public.fy_song_list(text), public.fy_song_audio(text, uuid), public.fy_song_drop(text, uuid),
+  public.fy_song_put(text, uuid, text, text, real, real, json, text)
 from public, anon, authenticated;
 
 grant execute on function
@@ -352,7 +413,9 @@ grant execute on function
   public.fy_race_tick(text, uuid, int, real, real), public.fy_race_state(text, text),
   public.fy_race_start(text, text, int), public.fy_race_stop(text, text, text), public.fy_race_kick(text, text, bigint),
   public.fy_set_prompt(text, text, text), public.fy_add_wish(text, uuid, text, text, text),
-  public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[])
+  public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[]),
+  public.fy_song_list(text), public.fy_song_audio(text, uuid), public.fy_song_drop(text, uuid),
+  public.fy_song_put(text, uuid, text, text, real, real, json, text)
 to anon;
 
 notify pgrst, 'reload schema';

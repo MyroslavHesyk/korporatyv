@@ -5,6 +5,9 @@ import { makeSlots } from './layout.js';
 const $ = s => document.querySelector(s);
 const screenUrl = e => new URL(`party.html#${e.code}.${e.key}`, location.href.split(/[?#]/)[0]).href;
 
+const hostLink = e => screenUrl(e) + (api.songKey() ? '.' + api.songKey() : ''); // з ключем пісень, щоб вони були й на іншому комп'ютері
+{ const k = location.hash.match(/^#songs=([\w-]{20,})$/); if (k) { api.songKey(k[1]); history.replaceState(null, '', location.pathname + location.search); } }
+
 function render() {
   const list = api.savedEvents(); $('#mine').hidden = !list.length; $('#list').replaceChildren();
   for (const e of list) {
@@ -13,7 +16,7 @@ function render() {
     li.querySelector('b').textContent = e.title;
     li.querySelector('small').textContent = new Date(e.at).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', код ' + e.code;
     li.querySelector('a').href = screenUrl(e);
-    li.querySelector('.copy').onclick = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(screenUrl(e)); b.textContent = 'Скопійовано'; } catch { prompt('Посилання ведучого:', screenUrl(e)); } setTimeout(() => b.textContent = 'Скопіювати посилання ведучого', 2000); };
+    li.querySelector('.copy').onclick = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(hostLink(e)); b.textContent = 'Скопійовано'; } catch { prompt('Посилання ведучого:', hostLink(e)); } setTimeout(() => b.textContent = 'Скопіювати посилання ведучого', 2000); };
     li.querySelector('.del').onclick = () => {
       const d = $('#ask'); d.querySelector('p').textContent = `«${e.title}» і всі його фото зникнуть назавжди.`; d.returnValue = 'no';
       d.onclose = async () => {
