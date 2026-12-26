@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Вогні вечора: екран</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/light.css">
+</head>
+<body data-qr="on">
+<canvas id="stage" aria-label="Святкова арка з вогнями"></canvas>
+<header><h1 id="title"></h1><p id="line"></p></header>
+<aside id="qr"></aside>
+<div id="big" aria-live="assertive"></div>
+<nav id="bar" aria-label="Керування екраном">
+  <span id="modes" role="group" aria-label="Кольори телефонів"></span><span id="tempos" role="group" aria-label="Швидкість"></span>
+  <span><button data-act="photo" title="Пробіл">3, 2, 1, фото!</button><button data-act="scene" title="1, 2, 3">Тло</button><button data-act="text">Напис</button><button data-act="qr" title="Q">QR-код</button><button data-act="full" title="F">На весь екран</button><a id="hub" href="./">До ігор</a></span>
+</nav>
+<p id="net" role="status" hidden></p>
+<dialog id="dlg"><h2>Напис на фотозоні</h2><form method="dialog"><label for="t1">Великий напис</label><input class="field" id="t1" maxlength="60" autocomplete="off"><label for="t2">Рядок під ним</label><input class="field" id="t2" maxlength="70" autocomplete="off"><div class="row"><button value="no">Скасувати</button><button value="yes" id="ok">Зберегти</button></div></form></dialog>
+<script type="module" src="js/light.js"></script>
+</body>
+</html>

@@ -23,10 +23,13 @@ create table if not exists public.photos (
 );
 create index if not exists photos_code_seq on public.photos (code, seq);
 
--- Яку гру зараз показує екран: lobby | tree | race | wish | song. Заходи, створені до появи ігор, лишаються ялинкою.
+-- Яку гру зараз показує екран: lobby | tree | race | wish | song | tug | light. Заходи, створені до появи ігор, лишаються ялинкою.
 alter table public.events add column if not exists game text not null default 'tree';
 -- Що ведучий просить побажати; порожньо — стандартне запитання.
 alter table public.events add column if not exists prompt text not null default '';
+-- Світлове шоу: режим і ударів за хвилину.
+alter table public.events add column if not exists light text not null default 'party';
+alter table public.events add column if not exists tempo int not null default 90;
 
 create table if not exists public.races (
   code     text primary key references public.events(code) on delete cascade,
@@ -76,14 +79,39 @@ create table if not exists public.songs (
   added  timestamptz not null default now()
 );
 
+create table if not exists public.tugs (
+  code     text primary key references public.events(code) on delete cascade,
+  round    int not null default 0,
+  state    text not null default 'lobby',    -- lobby | run | done
+  start_at timestamptz not null default now(),
+  winner   text not null default '',         -- l | r
+  wins_l   int not null default 0,
+  wins_r   int not null default 0
+);
+
+create table if not exists public.tuggers (
+  code     text not null references public.events(code) on delete cascade,
+  id       uuid not null,                    -- секрет телефона, екрану не віддається
+  n        bigint generated always as identity,
+  name     text not null,
+  team     text not null,
+  score    real not null default 0,          -- «секунди тягнення на повну силу» від старту
+  level    real not null default 0,
+  seen     timestamptz not null default now(),
+  kicked   boolean not null default false,
+  primary key (code, id)
+) with (fillfactor = 60);
+
 alter table public.events enable row level security;
 alter table public.photos enable row level security;
 alter table public.races  enable row level security;
 alter table public.racers enable row level security;
 alter table public.wishes enable row level security;
+alter table public.tugs enable row level security;
+alter table public.tuggers enable row level security;
 alter table public.songs enable row level security;
 alter table public.song_keys enable row level security;
-revoke all on public.events, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys from anon, authenticated;
+revoke all on public.events, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers from anon, authenticated;
 
 create or replace function public.fy_is_host(p_code text, p_key text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -196,7 +224,7 @@ create or replace function public.fy_set_game(p_code text, p_key text, p_game te
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
-  if p_game not in ('lobby', 'tree', 'race', 'wish', 'song') then raise exception 'bad_game'; end if;
+  if p_game not in ('lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light') then raise exception 'bad_game'; end if;
   update public.events set game = p_game where code = p_code and game <> p_game;
 end $$;
 
@@ -389,6 +417,105 @@ begin
   delete from public.songs where id = p_id;
 end $$;
 
+/* ---------- Хто кого? (перетягування каната) ---------- */
+
+create or replace function public.fy_tug_join(p_code text, p_id uuid, p_name text, p_team text) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_name text := left(trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 16); v_run boolean;
+begin
+  if v_name = '' then raise exception 'no_name'; end if;
+  if p_team is null or p_team not in ('l', 'r') then raise exception 'no_team'; end if;
+  if not exists (select 1 from public.events where code = p_code) then raise exception 'no_event'; end if;
+  if exists (select 1 from public.tuggers where code = p_code and id = p_id and kicked) then raise exception 'kicked'; end if;
+  if not exists (select 1 from public.tuggers where code = p_code and id = p_id)
+     and (select count(*) from public.tuggers where code = p_code) >= 300 then raise exception 'tug_full'; end if;
+  v_run := exists (select 1 from public.tugs where code = p_code and state = 'run');
+  insert into public.tuggers as t (code, id, name, team) values (p_code, p_id, v_name, p_team)
+  -- посеред раунду команду не змінюють
+  on conflict (code, id) do update set name = excluded.name, seen = now(), team = case when v_run then t.team else excluded.team end;
+  return json_build_object('team', (select team from public.tuggers where code = p_code and id = p_id));
+end $$;
+
+create or replace function public.fy_tug_tick(p_code text, p_id uuid, p_round int, p_score real, p_level real) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_game text; r public.tugs; me public.tuggers; v_run real; v_l int; v_r int; v_place int;
+begin
+  select game into v_game from public.events where code = p_code;
+  if not found then raise exception 'no_event'; end if;
+  select * into r from public.tugs where code = p_code;
+  if not found then r.round := 0; r.state := 'lobby'; r.start_at := now(); r.winner := ''; end if;
+  v_run := extract(epoch from now() - r.start_at);
+  update public.tuggers t set seen = now(), level = case when p_level between 0 and 1 then p_level else 0 end,
+    score = case when r.state = 'run' and p_round = r.round and v_run > 0 and p_score <> 'NaN'::real
+      then greatest(t.score, least(p_score, v_run + 0.5)) else t.score end
+  where t.code = p_code and t.id = p_id and not t.kicked;
+  select * into me from public.tuggers where code = p_code and id = p_id;
+  select count(*) filter (where t.team = 'l'), count(*) filter (where t.team = 'r'),
+         1 + count(*) filter (where t.team = me.team and (t.score > me.score or (t.score = me.score and t.n < me.n)))
+    into v_l, v_r, v_place from public.tuggers t where t.code = p_code and not t.kicked;
+  return json_build_object('game', v_game, 'round', r.round, 'state', r.state, 'run', v_run, 'winner', r.winner,
+    'l', v_l, 'r', v_r, 'joined', me.id is not null, 'kicked', coalesce(me.kicked, false), 'team', me.team, 'place', v_place, 'score', me.score);
+end $$;
+
+create or replace function public.fy_tug_state(p_code text, p_key text) returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare r public.tugs;
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  select * into r from public.tugs where code = p_code;
+  if not found then r.round := 0; r.state := 'lobby'; r.start_at := now(); r.winner := ''; r.wins_l := 0; r.wins_r := 0; end if;
+  return json_build_object('round', r.round, 'state', r.state, 'run', extract(epoch from now() - r.start_at), 'winner', r.winner, 'wins', json_build_array(r.wins_l, r.wins_r),
+    'players', coalesce((select json_agg(json_build_object('n', t.n, 'name', t.name, 'team', t.team, 'score', t.score, 'level', t.level,
+        'on', t.seen > now() - interval '9 seconds') order by t.n)
+      from public.tuggers t where t.code = p_code and not t.kicked), '[]'::json));
+end $$;
+
+create or replace function public.fy_tug_start(p_code text, p_key text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  delete from public.tuggers where code = p_code and not kicked and seen < now() - interval '45 seconds';
+  update public.tuggers set score = 0, level = 0 where code = p_code;
+  insert into public.tugs as r (code, round, state, start_at) values (p_code, 1, 'run', now() + interval '6 seconds')
+  on conflict (code) do update set round = r.round + 1, state = 'run', start_at = excluded.start_at, winner = '';
+end $$;
+
+-- 'done' з переможцем додає очко лише один раз за раунд; 'lobby' повертає до збору команд; 'zero' ще й обнуляє рахунок.
+create or replace function public.fy_tug_stop(p_code text, p_key text, p_state text, p_winner text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  if p_state = 'done' and p_winner in ('l', 'r') then
+    update public.tugs set state = 'done', winner = p_winner, wins_l = wins_l + (p_winner = 'l')::int, wins_r = wins_r + (p_winner = 'r')::int
+    where code = p_code and state = 'run';
+  elsif p_state = 'lobby' then update public.tugs set state = 'lobby', winner = '' where code = p_code;
+  elsif p_state = 'zero' then update public.tugs set state = 'lobby', winner = '', wins_l = 0, wins_r = 0 where code = p_code;
+  else raise exception 'bad_state'; end if;
+end $$;
+
+create or replace function public.fy_tug_kick(p_code text, p_key text, p_n bigint) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  update public.tuggers set kicked = true where code = p_code and n = p_n;
+end $$;
+
+/* ---------- Вогні вечора (світлове шоу) ---------- */
+
+create or replace function public.fy_light_set(p_code text, p_key text, p_light text, p_tempo int) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  -- не швидше 150 змін за хвилину: частіші спалахи небезпечні для людей з епілепсією
+  if p_light is null or p_light not in ('party', 'wave', 'stars', 'gold') or p_tempo is null or p_tempo not between 20 and 150 then raise exception 'bad_light'; end if;
+  update public.events set light = p_light, tempo = p_tempo where code = p_code;
+end $$;
+
+create or replace function public.fy_light_get(p_code text) returns json
+language sql volatile security definer set search_path = '' as $$
+  select json_build_object('title', title, 'game', game, 'light', light, 'tempo', tempo, 'now', extract(epoch from clock_timestamp())) from public.events where code = p_code;
+$$;
+
 revoke execute on function
   public.fy_is_host(text, text), public.fy_create_event(text), public.fy_get_event(text),
   public.fy_add_photo(text, uuid, text, text, text), public.fy_list_photos(text, text, bigint),
@@ -401,7 +528,10 @@ revoke execute on function
   public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[]),
   public.fy_song_check(text),
   public.fy_song_list(text), public.fy_song_audio(text, uuid), public.fy_song_drop(text, uuid),
-  public.fy_song_put(text, uuid, text, text, real, real, json, text)
+  public.fy_song_put(text, uuid, text, text, real, real, json, text),
+  public.fy_tug_join(text, uuid, text, text), public.fy_tug_tick(text, uuid, int, real, real), public.fy_tug_state(text, text),
+  public.fy_tug_start(text, text), public.fy_tug_stop(text, text, text, text), public.fy_tug_kick(text, text, bigint),
+  public.fy_light_set(text, text, text, int), public.fy_light_get(text)
 from public, anon, authenticated;
 
 grant execute on function
@@ -415,7 +545,10 @@ grant execute on function
   public.fy_set_prompt(text, text, text), public.fy_add_wish(text, uuid, text, text, text),
   public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[]),
   public.fy_song_list(text), public.fy_song_audio(text, uuid), public.fy_song_drop(text, uuid),
-  public.fy_song_put(text, uuid, text, text, real, real, json, text)
+  public.fy_song_put(text, uuid, text, text, real, real, json, text),
+  public.fy_tug_join(text, uuid, text, text), public.fy_tug_tick(text, uuid, int, real, real), public.fy_tug_state(text, text),
+  public.fy_tug_start(text, text), public.fy_tug_stop(text, text, text, text), public.fy_tug_kick(text, text, bigint),
+  public.fy_light_set(text, text, text, int), public.fy_light_get(text)
 to anon;
 
 notify pgrst, 'reload schema';

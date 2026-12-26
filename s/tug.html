@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081230">
+<title>Хто кого?</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/guest-tug.css">
+</head>
+<body data-step="join">
+<main>
+  <h1 id="title" aria-live="polite">Хто кого?</h1>
+  <p id="lead">Впишіть ім’я та оберіть свою команду</p>
+  <form id="join">
+    <input class="field" id="name" maxlength="16" placeholder="Ваше ім’я" aria-label="Ваше ім’я" autocomplete="given-name" enterkeyhint="done">
+    <div id="teams"><button type="button" class="l" data-team="l"><b>Червоні</b><span>зліва</span></button><button type="button" class="r" data-team="r"><b>Сині</b><span>справа</span></button></div>
+  </form>
+  <canvas id="me" aria-hidden="true"></canvas>
+  <div id="meter" role="img" aria-label="Сила трясіння"><i></i></div>
+  <p id="place"></p>
+  <button id="pedal" hidden>Тисніть швидко!</button>
+  <button class="quiet-btn" id="mode">Не можу трясти</button>
+  <button class="quiet-btn" id="rename">Змінити ім’я чи команду</button>
+  <p id="error" role="alert" hidden></p>
+</main>
+<script type="module" src="../js/guest-tug.js"></script>
+</body>
+</html>

@@ -41,6 +41,14 @@ export const addWish = (code, id, body, name, device) => rpc('fy_add_wish', { p_
 export const listWishes = (code, key, after, known) => rpc('fy_list_wishes', { p_code: code, p_key: key, p_after: after, p_known: known });
 export const deleteWishes = (code, key, ids) => rpc('fy_delete_wishes', { p_code: code, p_key: key, p_ids: ids });
 
+export const tugJoin = (code, id, name, team) => rpc('fy_tug_join', { p_code: code, p_id: id, p_name: name, p_team: team });
+export const tugTick = (code, id, round, score, level) => rpc('fy_tug_tick', { p_code: code, p_id: id, p_round: round, p_score: score, p_level: level }, 5000);
+export const tugState = (code, key) => rpc('fy_tug_state', { p_code: code, p_key: key }, 6000);
+export const tugStart = (code, key) => rpc('fy_tug_start', { p_code: code, p_key: key });
+export const tugStop = (code, key, state, winner = '') => rpc('fy_tug_stop', { p_code: code, p_key: key, p_state: state, p_winner: winner });
+export const tugKick = (code, key, n) => rpc('fy_tug_kick', { p_code: code, p_key: key, p_n: n });
+export const lightSet = (code, key, light, tempo) => rpc('fy_light_set', { p_code: code, p_key: key, p_light: light, p_tempo: tempo });
+export const lightGet = code => rpc('fy_light_get', { p_code: code }, 6000);
 export const songList = lib => rpc('fy_song_list', { p_lib: lib });
 export const songAudio = (lib, id) => rpc('fy_song_audio', { p_lib: lib, p_id: id }, 60000);
 
