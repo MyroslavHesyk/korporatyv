@@ -12,12 +12,12 @@ let songs = [], cur = null, state = 'idle', job = 0, ac = null, out = null, an =
 const audio = () => { if (!ac) { ac = new AudioContext(); out = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.75; out.connect(an).connect(ac.destination); } ac.resume(); return ac; };
 const decode = async s => s.demo ? synth(s.demo) : audio().decodeAudioData(await (s.blob || await audioOf(s.id)).arrayBuffer());
 
-const LABEL = { empty: 'Додати пісні', idle: 'Перша пісня', loading: 'Ставимо платівку…', reverse: 'Зупинити', ended: 'Зіграти ще раз', original: 'Зупинити', done: 'Наступна пісня', over: 'Почати спочатку' };
+const LABEL = { empty: 'Додати свої пісні', idle: 'Перша пісня', loading: 'Ставимо платівку…', reverse: 'Зупинити', ended: 'Зіграти ще раз', original: 'Зупинити', done: 'Наступна пісня', over: 'Почати спочатку' };
 function show(s) {
   state = s; document.body.dataset.state = s; const known = s === 'original' || s === 'done', number = `Пісня ${active().length - left().length} з ${active().length}`;
   const h = known ? cur.title : { idle: 'Пісня навпаки', empty: 'Пісня навпаки', over: 'Усі пісні зіграно!', loading: 'Слухаємо…', reverse: 'Що це за пісня?', ended: 'Ну що, вгадали?' }[s];
   $('#title').textContent = h; $('#title').classList.toggle('long', h.length > 16);
-  $('#artist').textContent = known ? cur.artist : { over: 'Жодна не повторилася. Можна почати коло заново', idle: 'Вгадайте пісню, що грає задом наперед', empty: 'Додайте пісні зі свого комп’ютера, і гра сама розверне їхні приспіви' }[s] || number;
+  $('#artist').textContent = known ? cur.artist : { over: 'Жодна не повторилася. Можна почати коло заново', idle: 'Вгадайте пісню, що грає задом наперед', empty: 'Введіть код готової бібліотеки або додайте свої пісні' }[s] || number;
   $('#main').textContent = LABEL[s]; $('#main').disabled = s === 'loading'; $('#orig').disabled = s === 'loading' || s === 'original'; $('#next').disabled = s === 'loading';
   $('#orig').textContent = s === 'done' ? 'Оригінал ще раз' : 'Зіграти оригінал'; $('#next').textContent = s === 'done' ? 'Ще раз навпаки' : 'Наступна пісня'; $('#next').dataset.act = s === 'done' ? 'again' : 'next';
 }
@@ -56,8 +56,8 @@ const actions = {
 };
 document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a && !a.disabled) { a.blur(); actions[a.dataset.act](); } });
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || $('#lib').open) return; const act = { KeyF: 'full', KeyR: 'again', KeyO: 'original', KeyN: 'next' }[e.code]; if (act) actions[act]();
-  if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); actions.main(); }
+  if (e.ctrlKey || e.metaKey || e.altKey || $('#lib').open) return; const act = { KeyF: 'full', KeyR: 'again', KeyO: 'original', KeyN: 'next' }[e.code]; if (act && !e.target.closest?.('input')) actions[act]();
+  if (e.code === 'Space' && state !== 'empty' && e.target === document.body) { e.preventDefault(); actions.main(); }
 });
 
 /* ---------- бібліотека ---------- */
@@ -169,6 +169,11 @@ async function sync() {
     if (['idle', 'empty'].includes(state)) show(songs.length ? 'idle' : 'empty');
   } catch (e) { if (e.message === 'bad_lib') return net('Ключ бібліотеки пісень не підходить. Відкрийте посилання з правильним ключем', 8000); if (!songs.length) net('Не вдалося отримати пісні: немає зв’язку. Пробуємо ще раз', 5000); setTimeout(sync, 8000); }
 }
+$('#code').onsubmit = async e => {
+  e.preventDefault(); const pin = $('#pin').value.replace(/[\s-]/g, ''), b = $('#code button'); if (!pin) return $('#pin').focus(); b.disabled = true;
+  try { await api.songList(pin); api.songKey(pin); $('#pin').value = ''; $('#pin').blur(); net(''); await sync(); }
+  catch (err) { net(err.message === 'bad_lib' ? 'Такого коду немає. Перевірте цифри' : 'Немає зв’язку. Спробуйте ще раз', 6000); } finally { b.disabled = false; }
+};
 async function boot() {
   if (demo) { songs = await Promise.all(DEMO.map(async (d, i) => { const buf = await synth(d); return { id: 'd' + i, title: d.title, artist: d.artist, demo: d, dur: buf.duration, len: LEN, from: 0, peaks: peaks(buf) }; })); $('[data-act=library]').hidden = true; }
   else { $('#hub').href = `party.html${location.search}#${code}.${key}`; try { songs = await allSongs(); } catch { net('Браузер не дає зберігати пісні. Відкрийте сайт у звичайному, не приватному вікні'); } }

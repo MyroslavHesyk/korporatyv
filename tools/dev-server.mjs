@@ -10,7 +10,7 @@ const port = +process.env.PORT || 5178;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const { raw, rpc } = await openDb();
 // ключ бібліотеки пісень для локальних перевірок: local-songs-key-0000000000
-await raw.exec(`reset role; insert into public.song_keys values (encode(sha256(convert_to('local-songs-key-0000000000', 'UTF8')), 'hex')); set role anon;`);
+await raw.exec(`reset role; insert into public.song_keys values (encode(sha256(convert_to('local-songs-key-0000000000', 'UTF8')), 'hex')), (encode(sha256(convert_to('1234567890', 'UTF8')), 'hex')); set role anon;`);
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
