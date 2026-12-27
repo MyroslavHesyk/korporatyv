@@ -6,6 +6,7 @@ import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow } from './ar
 import { makeSlots } from './layout.js';
 import { drawCar } from './cars.js';
 import { drawPerson } from './people.js';
+import { drawGoat, drawJar, drawStream } from './goat.js';
 import { drawLantern, measure, softLight } from './lantern.js';
 
 const $ = s => document.querySelector(s), [code = '', key = ''] = api.hosted();
@@ -28,6 +29,10 @@ const POSTER = {
     const arc = (q, c, lw) => { g.beginPath(); g.arc(x, y, r * q, 0, 7); if (lw) { g.strokeStyle = c; g.lineWidth = r * lw; g.stroke(); } else { g.fillStyle = c; g.fill(); } }; arc(1, '#0b0d18'); for (let q = 0.42; q < 0.97; q += 0.045) arc(q, '#96aadc2e', 0.008); arc(0.37, '#d3294c'); arc(0.32, '#ffd0a0', 0.012);
     g.save(); g.translate(x, y); g.scale(-1, 1); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `400 ${r * 0.44}px "Yeseva One",serif`; g.fillText('?', 0, r * 0.02); g.restore();
     g.lineCap = 'round'; g.strokeStyle = '#d7e0f2'; g.lineWidth = r * 0.045; g.beginPath(); g.moveTo(x + r * 1.05, y - r * 0.9); g.lineTo(x + r * 0.55, y + r * 0.4); g.stroke();
+  },
+  goat(g, W, H) {
+    const bw = W / 7; for (let i = 0; i < 7; i++) { g.fillStyle = ['#6a4023', '#5f381d', '#70452a'][i % 3]; g.fillRect(i * bw, 0, bw + 1, H); g.fillStyle = '#2e170a66'; g.fillRect(i * bw, 0, 2, H); } const h = softLight('#ffb14a'); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; g.drawImage(h, -W * 0.2, -H * 0.3, W * 1.4, H * 1.3); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    const s = Math.min(H * 0.52, W * 0.6), x = W * 0.42, y = H * 0.63, w = s * 0.29; g.fillStyle = '#e3b04b'; g.fillRect(0, y - s * 0.02, W, s * 0.07); g.fillStyle = '#4a2812'; g.fillRect(0, y + s * 0.05, W, s * 0.07); drawGoat(g, { x, y, s, look: 0, t: 1.3, mood: 0.9 }); drawStream(g, x + s * 0.19, y - s * 0.17, x + s * 0.68, y - w * 1.5, s * 0.028, 0.9, 1); drawJar(g, x + s * 0.68, y, w, 0.6, 1, 0.6);
   },
   tug(g, W, H) {
     g.drawImage(drawBackdrop(W, H, H * 0.5), 0, 0); g.fillStyle = '#dce8fa'; g.fillRect(0, H * 0.56, W, H); const s = Math.min(H * 0.42, W * 0.32), y = H * 0.66, rope = y - s * 0.5;

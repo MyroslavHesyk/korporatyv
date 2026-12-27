@@ -1,0 +1,18 @@
+html{background:#3a2114}
+body{min-height:100dvh;background:radial-gradient(90% 40% at 50% 26%,#ffb75a3d,transparent),repeating-linear-gradient(90deg,#5b3620 0 58px,#533019 58px 60px,#61391f 60px 118px,#4c2b16 118px 120px);touch-action:manipulation;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow-x:hidden}
+main{min-height:100dvh;max-width:480px;margin:auto;padding:max(16px,env(safe-area-inset-top)) 18px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center}
+#title{font-size:clamp(32px,10.5vw,54px);min-height:1.2em;white-space:nowrap;text-shadow:0 3px 0 #2a150b}
+body.count #title{font-size:clamp(76px,26vw,120px);line-height:.9}
+#lead{font-size:17px;font-weight:600;min-height:2.9em;margin-top:6px;text-wrap:balance;display:grid;place-items:center;text-shadow:0 1px 3px #2a150b}
+#goat{width:100vw;max-width:480px;height:33dvh;min-height:180px;margin:0 -18px;flex:none}
+#tag{font-weight:650;color:#ffe1a6;min-height:1.6em;font-size:17px}
+#join{display:none;width:100%}#join>*+*{margin-top:11px}#join .field{text-align:center;font-size:19px;background:#2a150bcc}.fine{font-size:15px;color:#f3d9bd;text-wrap:balance}
+#udder{display:none;position:relative;overflow:hidden;border-radius:22px 22px 0 0;width:100vw;max-width:480px;margin:6px -18px 0;flex:1;min-height:210px}
+#teats{position:absolute;inset:0;width:100%;height:100%}
+#udder button{position:absolute;top:0;bottom:0;width:50%;touch-action:none;-webkit-tap-highlight-color:transparent}#udder [data-teat="0"]{left:0}#udder [data-teat="1"]{right:0}
+#rename{display:none;padding:8px}
+body[data-step=join] #join,body:is([data-step=ready],[data-step=run]) #udder,body[data-step=ready] #rename{display:block}
+body[data-step=run] #tag{font-family:var(--display);font-size:27px;font-weight:400;color:var(--gold)}
+body[data-step=closed] :is(#goat,#tag){display:none}
+body[data-step=done] #tag{font-size:19px;text-wrap:balance}
+#error{margin-top:12px;padding:12px 16px;border-radius:14px;background:#7a1530;font-weight:550}

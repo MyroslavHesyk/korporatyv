@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Подої козу: екран</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/goat.css">
+</head>
+<body data-host data-state="lobby">
+<canvas id="stage" aria-label="Козоферма: кожен гравець доїть свою козу"></canvas>
+<header id="top"><p id="word" aria-live="polite"></p><p id="sub"></p></header>
+<div id="big" aria-live="assertive"></div>
+
+<aside id="panel">
+  <h1>Подої козу</h1>
+  <div id="qr"></div>
+  <p id="how">Наведіть камеру телефона, познайомтеся зі своєю козою та доїть її по черзі за дві дійки</p>
+  <p id="count" aria-live="polite"></p>
+  <div id="host">
+    <div id="time" role="group" aria-label="Скільки треба надоїти"><button data-goal="5">5 л</button><button data-goal="10">10 л</button><button data-goal="20">20 л</button></div>
+    <button class="main-btn" data-act="start">До дійок!</button>
+  </div>
+</aside>
+<div id="again" hidden><button class="main-btn" data-act="start">Доїти ще раз</button><button data-act="lobby">Зібрати нових доярів</button></div>
+
+<nav id="bar" aria-label="Керування екраном">
+  <button data-act="finish">Завершити доїння</button>
+  <button data-act="sound" title="M">Звук</button>
+  <button data-act="full" title="F">На весь екран</button>
+  <a id="hub" href="./">До ігор</a>
+</nav>
+<p id="net" role="status" hidden></p>
+<dialog id="ask"><h2>Відпустити козу?</h2><p></p><form method="dialog"><button value="no" autofocus>Залишити</button><button value="yes" class="danger">Відпустити</button></form></dialog>
+<script type="module" src="js/goat-screen.js"></script>
+</body>
+</html>

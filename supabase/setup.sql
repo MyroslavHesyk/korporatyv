@@ -37,7 +37,7 @@ create table if not exists public.photos (
 );
 create index if not exists photos_code_seq on public.photos (code, seq);
 
--- Яку гру зараз показує екран: lobby | tree | race | wish | song | tug | light. Заходи, створені до появи ігор, лишаються ялинкою.
+-- Яку гру зараз показує екран: lobby | tree | race | wish | song | tug | light | goat. Заходи, створені до появи ігор, лишаються ялинкою.
 alter table public.events add column if not exists game text not null default 'tree';
 -- Що ведучий просить побажати; порожньо — стандартне запитання.
 alter table public.events add column if not exists prompt text not null default '';
@@ -117,17 +117,43 @@ create table if not exists public.tuggers (
   primary key (code, id)
 ) with (fillfactor = 60);
 
+create table if not exists public.milkings (
+  code     text primary key references public.events(code) on delete cascade,
+  round    int not null default 0,
+  state    text not null default 'lobby',    -- lobby | run | done
+  start_at timestamptz not null default now(),
+  target   real not null default 10          -- скільки літрів треба надоїти
+);
+
+create table if not exists public.milkers (
+  code     text not null references public.events(code) on delete cascade,
+  id       uuid not null,                    -- секрет телефона, екрану не віддається
+  n        bigint generated always as identity,
+  name     text not null,
+  look     int not null default 0,           -- яка коза дісталася
+  score    real not null default 0,          -- надоєно літрів
+  mood     real not null default 0,          -- настрій кози 0…1
+  streak   int not null default 0,           -- найдовша серія без помилок
+  oops     int not null default 0,           -- скільки разів коза образилася
+  seen     timestamptz not null default now(),
+  fin      timestamptz,
+  kicked   boolean not null default false,
+  primary key (code, id)
+) with (fillfactor = 60);
+
 alter table public.events enable row level security;
 alter table public.photos enable row level security;
 alter table public.access_codes enable row level security;
 alter table public.races  enable row level security;
 alter table public.racers enable row level security;
 alter table public.wishes enable row level security;
+alter table public.milkings enable row level security;
+alter table public.milkers enable row level security;
 alter table public.tugs enable row level security;
 alter table public.tuggers enable row level security;
 alter table public.songs enable row level security;
 alter table public.song_keys enable row level security;
-revoke all on public.events, public.access_codes, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers from anon, authenticated;
+revoke all on public.events, public.access_codes, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers, public.milkings, public.milkers from anon, authenticated;
 
 create or replace function public.fy_is_host(p_code text, p_key text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -267,7 +293,7 @@ create or replace function public.fy_set_game(p_code text, p_key text, p_game te
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
-  if p_game not in ('lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light') then raise exception 'bad_game'; end if;
+  if p_game not in ('lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light', 'goat') then raise exception 'bad_game'; end if;
   update public.events set game = p_game where code = p_code and game <> p_game;
 end $$;
 
@@ -580,6 +606,90 @@ language sql volatile security definer set search_path = '' as $$
   select json_build_object('title', title, 'game', game, 'light', light, 'tempo', tempo, 'now', extract(epoch from clock_timestamp())) from public.events where code = p_code;
 $$;
 
+/* ---------- Подої козу ---------- */
+
+create or replace function public.fy_goat_join(p_code text, p_id uuid, p_name text, p_look int) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_name text := left(trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 16);
+begin
+  if v_name = '' then raise exception 'no_name'; end if;
+  if not exists (select 1 from public.events where code = p_code) then raise exception 'no_event'; end if;
+  if exists (select 1 from public.milkers where code = p_code and id = p_id and kicked) then raise exception 'kicked'; end if;
+  if not exists (select 1 from public.milkers where code = p_code and id = p_id)
+     and (select count(*) from public.milkers where code = p_code) >= 300 then raise exception 'farm_full'; end if;
+  insert into public.milkers (code, id, name, look) values (p_code, p_id, v_name, abs(coalesce(p_look, 0) % 1000))
+  on conflict (code, id) do update set name = excluded.name, look = excluded.look, seen = now();
+  return json_build_object('ok', true);
+end $$;
+
+-- p_score — усе молоко від старту в літрах: загублений або повторений запит нічого не псує.
+create or replace function public.fy_goat_tick(p_code text, p_id uuid, p_round int, p_score real, p_mood real, p_streak int, p_oops int) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_game text; r public.milkings; me public.milkers; v_run real; v_milk real; v_total int; v_place int;
+begin
+  select game into v_game from public.events where code = p_code;
+  if not found then raise exception 'no_event'; end if;
+  select * into r from public.milkings where code = p_code;
+  if not found then r.round := 0; r.state := 'lobby'; r.start_at := now(); r.target := 10; end if;
+  v_run := extract(epoch from now() - r.start_at);
+  if r.state = 'run' and p_round = r.round and v_run > 0 and p_score <> 'NaN'::real then
+    -- найспритніші пальці дають близько 0,45 л за секунду; більше коза просто не може
+    v_milk := least(p_score, v_run * 0.5 + 0.3, r.target);
+    update public.milkers t set seen = now(), mood = case when p_mood between 0 and 1 then p_mood else 0 end,
+      streak = greatest(t.streak, least(coalesce(p_streak, 0), (v_run * 25)::int)), oops = greatest(t.oops, least(coalesce(p_oops, 0), 9999)),
+      score = greatest(t.score, v_milk), fin = case when v_milk >= r.target then now() end
+    where t.code = p_code and t.id = p_id and not t.kicked and t.fin is null;
+  else
+    update public.milkers t set seen = now(), mood = case when p_mood between 0 and 1 then p_mood else 0 end where t.code = p_code and t.id = p_id;
+  end if;
+  select * into me from public.milkers where code = p_code and id = p_id;
+  select count(*), 1 + count(*) filter (where (me.fin is null and t.fin is not null)
+      or (me.fin is not null and (t.fin < me.fin or (t.fin = me.fin and t.n < me.n)))
+      or (me.fin is null and t.fin is null and (t.score > me.score or (t.score = me.score and t.n < me.n))))
+    into v_total, v_place from public.milkers t where t.code = p_code and not t.kicked;
+  return json_build_object('game', v_game, 'round', r.round, 'state', r.state, 'run', v_run, 'target', r.target, 'total', v_total,
+    'joined', me.id is not null, 'kicked', coalesce(me.kicked, false), 'place', v_place, 'score', me.score, 'finished', me.fin is not null);
+end $$;
+
+create or replace function public.fy_goat_state(p_code text, p_key text) returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare r public.milkings;
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  select * into r from public.milkings where code = p_code;
+  if not found then r.round := 0; r.state := 'lobby'; r.start_at := now(); r.target := 10; end if;
+  return json_build_object('round', r.round, 'state', r.state, 'target', r.target, 'run', extract(epoch from now() - r.start_at),
+    'players', coalesce((select json_agg(json_build_object('n', t.n, 'name', t.name, 'look', t.look, 'score', t.score, 'mood', t.mood,
+        'streak', t.streak, 'oops', t.oops, 'fin', extract(epoch from t.fin - r.start_at), 'on', t.seen > now() - interval '9 seconds') order by t.n)
+      from public.milkers t where t.code = p_code and not t.kicked), '[]'::json));
+end $$;
+
+create or replace function public.fy_goat_start(p_code text, p_key text, p_target real) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  if p_target is null or p_target not between 1 and 50 then raise exception 'bad_target'; end if;
+  delete from public.milkers where code = p_code and not kicked and seen < now() - interval '45 seconds';
+  update public.milkers set score = 0, mood = 0, streak = 0, oops = 0, fin = null where code = p_code;
+  insert into public.milkings as r (code, round, state, start_at, target) values (p_code, 1, 'run', now() + interval '6 seconds', p_target)
+  on conflict (code) do update set round = r.round + 1, state = 'run', start_at = excluded.start_at, target = excluded.target;
+end $$;
+
+create or replace function public.fy_goat_stop(p_code text, p_key text, p_state text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  if p_state is null or p_state not in ('done', 'lobby') then raise exception 'bad_state'; end if;
+  update public.milkings set state = p_state where code = p_code;
+end $$;
+
+create or replace function public.fy_goat_kick(p_code text, p_key text, p_n bigint) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  update public.milkers set kicked = true where code = p_code and n = p_n;
+end $$;
+
 revoke execute on function
   public.fy_is_host(text, text), public.fy_open_event(text, text, text), public.fy_get_event(text),
   public.fy_add_photo(text, uuid, text, text, text), public.fy_list_photos(text, text, bigint),
@@ -596,7 +706,9 @@ revoke execute on function
   public.fy_song_put(text, uuid, text, text, real, real, json, text),
   public.fy_tug_join(text, uuid, text, text), public.fy_tug_tick(text, uuid, int, real, real), public.fy_tug_state(text, text),
   public.fy_tug_start(text, text), public.fy_tug_stop(text, text, text, text), public.fy_tug_kick(text, text, bigint),
-  public.fy_light_set(text, text, text, int), public.fy_light_get(text)
+  public.fy_light_set(text, text, text, int), public.fy_light_get(text),
+  public.fy_goat_join(text, uuid, text, int), public.fy_goat_tick(text, uuid, int, real, real, int, int), public.fy_goat_state(text, text),
+  public.fy_goat_start(text, text, real), public.fy_goat_stop(text, text, text), public.fy_goat_kick(text, text, bigint)
 from public, anon, authenticated;
 
 grant execute on function
@@ -614,7 +726,9 @@ grant execute on function
   public.fy_song_put(text, uuid, text, text, real, real, json, text),
   public.fy_tug_join(text, uuid, text, text), public.fy_tug_tick(text, uuid, int, real, real), public.fy_tug_state(text, text),
   public.fy_tug_start(text, text), public.fy_tug_stop(text, text, text, text), public.fy_tug_kick(text, text, bigint),
-  public.fy_light_set(text, text, text, int), public.fy_light_get(text)
+  public.fy_light_set(text, text, text, int), public.fy_light_get(text),
+  public.fy_goat_join(text, uuid, text, int), public.fy_goat_tick(text, uuid, int, real, real, int, int), public.fy_goat_state(text, text),
+  public.fy_goat_start(text, text, real), public.fy_goat_stop(text, text, text), public.fy_goat_kick(text, text, bigint)
 to anon;
 
 notify pgrst, 'reload schema';

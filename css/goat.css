@@ -1,0 +1,44 @@
+html,body{height:100%;overflow:hidden}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+body.idle{cursor:none}
+#panel{position:fixed;right:3.5vw;top:48%;width:min(26vw,50vh);transform:translateY(-50%);text-align:center;transition:opacity .5s,transform .8s cubic-bezier(.3,0,.2,1)}
+#panel h1{font-size:clamp(26px,min(4.1vw,7.6vh),130px);margin-bottom:.4em;text-shadow:0 .06em .5em #2a150b}
+#qr{width:76%;margin:0 auto;padding:4.5%;background:#fff;border-radius:7%;box-shadow:0 1.5vh 5vh #020a2088;line-height:0}
+#qr svg{width:100%;height:auto;display:block}
+#how{font-size:clamp(13px,min(1.3vw,2.4vh),40px);font-weight:550;margin-top:1.1em;text-wrap:balance;text-shadow:0 0 .7em #2a150b}
+#count{font-family:var(--display);color:var(--gold);font-size:clamp(16px,min(1.7vw,3.1vh),52px);margin:.5em 0 .6em}
+#time{display:flex;gap:4px;padding:4px;border-radius:999px;background:#2a150bcc;margin-bottom:10px}
+#time button{flex:1;padding:9px 4px;border-radius:999px;font-weight:600;white-space:nowrap}
+#time [aria-pressed=true]{background:#ffffff2e}
+#host .main-btn{font-size:clamp(18px,min(1.7vw,3vh),44px);padding:.7em}
+body:not([data-state=lobby]) #panel{opacity:0;transform:translate(60%,-50%);pointer-events:none;visibility:hidden;transition:opacity .5s,transform .8s cubic-bezier(.5,0,.8,.4),visibility 0s .8s}
+#top{position:fixed;left:0;right:0;top:1.8vh;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
+body[data-state=run] #top{opacity:1}
+#word{font-family:var(--display);font-size:clamp(28px,min(5vw,7.6vh),160px);line-height:1.05;text-shadow:0 .05em .3em #2a150b}
+#sub{font-size:clamp(14px,min(1.7vw,2.7vh),46px);font-weight:600;margin-top:.25em;text-shadow:0 0 .5em #2a150b}
+#big{position:fixed;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:min(40vh,30vw);line-height:1;color:#fff;text-shadow:0 .03em .25em #2a150b;pointer-events:none;opacity:0;text-align:center}
+#big.text{font-size:min(15vh,9vw)}
+#big.hit{animation:hit .95s cubic-bezier(.2,.9,.3,1) both}
+@keyframes hit{0%{opacity:0;transform:scale(1.9)}22%{opacity:1;transform:scale(1)}75%{opacity:1;transform:scale(.97)}100%{opacity:0;transform:scale(.8)}}
+#big.stay{animation:stay 2.6s cubic-bezier(.2,.9,.3,1) both}
+@keyframes stay{0%{opacity:0;transform:scale(1.6)}10%{opacity:1;transform:scale(1)}85%{opacity:1}100%{opacity:0}}
+#bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:7px;border-radius:18px;background:#071233f2;box-shadow:0 8px 30px #0008;transition:opacity .35s;width:max-content;max-width:96vw;z-index:3}
+body.idle #bar:not(:focus-within){opacity:0;pointer-events:none}
+body:not([data-state=run]) [data-act=finish]{display:none}
+#bar :is(button,a),#ask button{padding:10px 15px;border-radius:12px;font-size:15px;font-weight:550;color:var(--frost);text-decoration:none;white-space:nowrap}
+#bar :is(button,a):hover{background:#ffffff1f}
+#bar [aria-pressed=true]{background:var(--gold);color:#2a1700}
+#again{position:fixed;right:3.5vw;bottom:9vh;width:min(24vw,340px);text-align:center;z-index:2}
+#again [data-act=lobby]{padding:12px;margin-top:6px;font-weight:550;text-decoration:underline;text-underline-offset:4px}
+#net{position:fixed;left:20px;top:18px;padding:9px 15px;border-radius:12px;background:#5c1022;font-weight:550;z-index:5}
+#ask{margin:auto;border:0;border-radius:22px;padding:28px;background:#0d1f52;color:var(--frost);max-width:420px}
+#ask::backdrop{background:#020818b0}#ask p{margin:12px 0 22px}#ask form{display:flex;gap:10px}#ask button{background:#ffffff1f;flex:1}#ask .danger{background:var(--cranberry)}
+@media (max-aspect-ratio:11/10){
+  #bar{bottom:auto;top:12px}
+  #panel{right:0;left:0;top:auto;bottom:2vh;transform:none;width:auto;padding:0 5vw;display:grid;grid-template-columns:auto 1fr;gap:0 4vw;text-align:left;align-items:center}
+  #panel h1{margin:0;font-size:clamp(24px,6vw,100px)}#qr{grid-row:1/5;width:22vh;padding:1.1vh;border-radius:1.6vh}
+  #how{margin:.3em 0;font-size:clamp(12px,2.3vw,38px)}#count{margin:0 0 .3em;font-size:clamp(14px,2.8vw,48px)}
+  body:not([data-state=lobby]) #panel{transform:translateY(40%)}
+  #again{right:0;left:0;margin:auto;width:min(70vw,420px);bottom:8vh}
+}
+body[data-state=run] #sub b{color:var(--gold)}

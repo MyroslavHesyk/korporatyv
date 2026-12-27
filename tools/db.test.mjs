@@ -81,7 +81,7 @@ test('гру перемикає лише ведучий, новий захід �
   await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: 'race' });
   assert.equal(await game(), 'race');
   await assert.rejects(rpc('fy_set_game', { p_code: e.code, p_key: 'x', p_game: 'tree' }), /not_host/);
-  for (const g of ['lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light']) { await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: g }); assert.equal(await game(), g); }
+  for (const g of ['lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light', 'goat']) { await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: g }); assert.equal(await game(), g); }
   await assert.rejects(rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: 'poker' }), /bad_game/);
 });
 
@@ -214,4 +214,20 @@ test('за одним кодом не більше 10 заходів, власн
   await assert.rejects(rpc('fy_access_add', { p_lib: 'x', p_hashes: ['a'.repeat(64)], p_first: 1 }), /bad_lib/); await assert.rejects(rpc('fy_access_list', { p_lib: '' }), /bad_lib/);
   assert.equal(await rpc('fy_access_add', { p_lib: 'ключ', p_hashes: ['a'.repeat(64), 'b'.repeat(64), 'сміття'], p_first: 900 }), 2); const l = await rpc('fy_access_list', { p_lib: 'ключ' }); assert.deepEqual([l.at(-1).no, l.at(-1).used, l.find(x => x.events === 10).events], [901, null, 10]); assert.ok(!JSON.stringify(l).includes('aaaa'));
   await assert.rejects(rpc('fy_access_use', { p_access: c, p_device: DEV, p_activate: false }), /permission denied/);
+});
+
+test('коза: надої, фініш, місця, нова гра', async () => {
+  const e = await mk(), h = { p_code: e.code, p_key: e.key }, ids = [randomUUID(), randomUUID()];
+  const enter = (p_id, p_name) => rpc('fy_goat_join', { p_code: e.code, p_id, p_name, p_look: 5 }), st = () => rpc('fy_goat_state', h);
+  const t = (i, p_score, over = {}) => rpc('fy_goat_tick', { p_code: e.code, p_id: ids[i], p_round: 1, p_score, p_mood: 0.5, p_streak: 40, p_oops: 2, ...over });
+  await assert.rejects(enter(ids[0], ' '), /no_name/); await enter(ids[0], 'Оля'); await enter(ids[1], 'Тарас'); await assert.rejects(rpc('fy_goat_start', { ...h, p_target: 0 }), /bad_target/);
+  await rpc('fy_goat_start', { ...h, p_target: 5 }); assert.equal((await t(0, 3)).score, 0, 'відлік ще триває');
+  const at = async s => { await raw.exec('reset role'); await raw.query(`update public.milkings set start_at = now() - make_interval(secs => $1) where code = $2`, [s, e.code]); await raw.exec('set role anon'); };
+  await at(4); assert.ok((await t(0, 99)).score < 2.5, 'швидше, ніж може коза, не можна'); assert.equal((await t(1, 1)).place, 2); assert.equal((await t(1, 0.5)).score, 1, 'молоко не зникає'); assert.equal((await t(1, 4, { p_round: 9 })).score, 1); assert.equal((await t(1, NaN)).score, 1);
+  await at(20); const f = await t(1, 5.2); assert.deepEqual([f.finished, f.place, f.score], [true, 1, 5]); await new Promise(r => setTimeout(r, 20)); assert.equal((await t(0, 5)).place, 2);
+  const s = await st(); assert.deepEqual(s.players.map(p => [p.name, p.streak, p.oops]), [['Оля', 40, 2], ['Тарас', 40, 2]]); assert.ok(!JSON.stringify(s).includes(ids[0]));
+  await rpc('fy_goat_stop', { ...h, p_state: 'done' }); await rpc('fy_goat_kick', { ...h, p_n: s.players[1].n }); assert.equal((await t(1, 0)).kicked, true); await assert.rejects(enter(ids[1], 'Тарас'), /kicked/);
+  await rpc('fy_goat_start', { ...h, p_target: 10 }); const z = await st(); assert.deepEqual([z.round, z.target, z.players.length, z.players[0].score, z.players[0].streak], [2, 10, 1, 0, 0]);
+  for (const [n, a] of [['fy_goat_state', {}], ['fy_goat_start', { p_target: 5 }], ['fy_goat_stop', { p_state: 'done' }], ['fy_goat_kick', { p_n: 1 }]]) await assert.rejects(rpc(n, { p_code: e.code, p_key: 'x', ...a }), /not_host/);
+  await assert.rejects(raw.query('select * from public.milkers'), /permission denied/);
 });
