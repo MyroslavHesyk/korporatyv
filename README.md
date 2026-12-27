@@ -1,5 +1,5 @@
 <p align="center">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/"><img src="docs/banner.jpg" width="100%" alt="Ігри для корпоративу: великий екран, один QR-код, і весь зал грає зі своїх телефонів"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/"><img src="docs/banner.jpg" width="100%" alt="Ігри для корпоративу: великий екран, один QR-код, і весь зал грає зі своїх телефонів"></a>
 </p>
 
 <h1 align="center">Корпоратив, у якому грають усі</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/"><img src="docs/btn-demo.png" height="52" alt="Спробувати демо"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/"><img src="docs/btn-demo.png" height="52" alt="Спробувати демо"></a>
 &nbsp;
 <a href="https://t.me/murnyy25"><img src="docs/btn-telegram.png" height="52" alt="Отримати код у Telegram: @murnyy25"></a>
 </p>
@@ -20,58 +20,58 @@
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/screen.html?demo=24"><img src="docs/tree.webp" width="100%" alt="Гра «Фотоялинка» на великому екрані"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/screen.html?demo=24"><img src="docs/tree.webp" width="100%" alt="Гра «Фотоялинка» на великому екрані"></a>
 <h3>Фотоялинка</h3>
 <p>Гості роблять селфі, і кожне фото прилітає на велику ялинку новорічною кулькою. Наприкінці вечора всі фото можна завантажити.</p>
-<p><a href="https://myroslavhesyk.github.io/foto-yalynka/screen.html?demo=24"><b>Подивитися демо</b></a></p>
+<p><a href="https://myroslavhesyk.github.io/korporatyv/screen.html?demo=24"><b>Подивитися демо</b></a></p>
 </td>
 <td width="50%" valign="top">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/race.html?demo=24"><img src="docs/race.webp" width="100%" alt="Гра «Гучні гонки» на великому екрані"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/race.html?demo=24"><img src="docs/race.webp" width="100%" alt="Гра «Гучні гонки» на великому екрані"></a>
 <h3>Гучні гонки</h3>
 <p>Машинка їде, поки гравець кричить у телефон. Що гучніше, то швидше. Трійка найгучніших вистрибує на п’єдестал.</p>
-<p><a href="https://myroslavhesyk.github.io/foto-yalynka/race.html?demo=24"><b>Подивитися демо</b></a></p>
+<p><a href="https://myroslavhesyk.github.io/korporatyv/race.html?demo=24"><b>Подивитися демо</b></a></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/wish.html?demo=22"><img src="docs/wish.webp" width="100%" alt="Гра «Небо побажань» на великому екрані"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/wish.html?demo=22"><img src="docs/wish.webp" width="100%" alt="Гра «Небо побажань» на великому екрані"></a>
 <h3>Небо побажань</h3>
 <p>Кілька слів із телефона стають паперовим ліхтариком у нічному небі. У фіналі всі вогники складаються в цифри нового року.</p>
-<p><a href="https://myroslavhesyk.github.io/foto-yalynka/wish.html?demo=22"><b>Подивитися демо</b></a></p>
+<p><a href="https://myroslavhesyk.github.io/korporatyv/wish.html?demo=22"><b>Подивитися демо</b></a></p>
 </td>
 <td width="50%" valign="top">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/song.html?demo"><img src="docs/song.webp" width="100%" alt="Гра «Пісня навпаки» на великому екрані"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/song.html?demo"><img src="docs/song.webp" width="100%" alt="Гра «Пісня навпаки» на великому екрані"></a>
 <h3>Пісня навпаки</h3>
 <p>Відомий приспів грає задом наперед, а зал вгадує, що це. Потім ведучий вмикає оригінал, і всі підспівують.</p>
-<p><a href="https://myroslavhesyk.github.io/foto-yalynka/song.html?demo"><b>Подивитися демо</b></a></p>
+<p><a href="https://myroslavhesyk.github.io/korporatyv/song.html?demo"><b>Подивитися демо</b></a></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/tug.html?demo=24"><img src="docs/tug.webp" width="100%" alt="Гра «Хто кого?» на великому екрані"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/tug.html?demo=24"><img src="docs/tug.webp" width="100%" alt="Гра «Хто кого?» на великому екрані"></a>
 <h3>Хто кого?</h3>
 <p>Перетягування каната на два табори. Гості трясуть телефони, а на екрані тягнуть канат чоловічки з їхніми іменами.</p>
-<p><a href="https://myroslavhesyk.github.io/foto-yalynka/tug.html?demo=24"><b>Подивитися демо</b></a></p>
+<p><a href="https://myroslavhesyk.github.io/korporatyv/tug.html?demo=24"><b>Подивитися демо</b></a></p>
 </td>
 <td width="50%" valign="top">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/light.html?demo"><img src="docs/light.webp" width="100%" alt="Гра «Вогні вечора» на великому екрані"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/light.html?demo"><img src="docs/light.webp" width="100%" alt="Гра «Вогні вечора» на великому екрані"></a>
 <h3>Вогні вечора</h3>
 <p>Світлове шоу: телефони в залі мерехтять різними кольорами, а великий екран стає святковою фотозоною.</p>
-<p><a href="https://myroslavhesyk.github.io/foto-yalynka/light.html?demo"><b>Подивитися демо</b></a></p>
+<p><a href="https://myroslavhesyk.github.io/korporatyv/light.html?demo"><b>Подивитися демо</b></a></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/goat.html?demo=16"><img src="docs/goat.webp" width="100%" alt="Гра «Подої козу» на великому екрані"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/goat.html?demo=16"><img src="docs/goat.webp" width="100%" alt="Гра «Подої козу» на великому екрані"></a>
 <h3>Подої козу</h3>
 <p>Кожному гостю дістається власна коза з іменем і характером. Дві дійки в телефоні натискають по черзі: двічі ту саму коза не пробачає. Хто перший наповнить бутель?</p>
-<p><a href="https://myroslavhesyk.github.io/foto-yalynka/goat.html?demo=16"><b>Подивитися демо</b></a></p>
+<p><a href="https://myroslavhesyk.github.io/korporatyv/goat.html?demo=16"><b>Подивитися демо</b></a></p>
 </td>
 <td width="50%" valign="top">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/bag.html?demo=24"><img src="docs/bag.webp" width="100%" alt="Гра «Торбинка Святого Миколая» на великому екрані"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/bag.html?demo=24"><img src="docs/bag.webp" width="100%" alt="Гра «Торбинка Святого Миколая» на великому екрані"></a>
 <h3>Торбинка Святого Миколая</h3>
 <p>Гості кладуть у торбинку листи зі своїми іменами. Вона випадково обирає когось одного, і телефон цієї людини починає світитися.</p>
-<p><a href="https://myroslavhesyk.github.io/foto-yalynka/bag.html?demo=24"><b>Подивитися демо</b></a></p>
+<p><a href="https://myroslavhesyk.github.io/korporatyv/bag.html?demo=24"><b>Подивитися демо</b></a></p>
 </td>
 </tr>
 </table>
@@ -109,7 +109,7 @@
 </p>
 
 <p align="center">
-<a href="https://myroslavhesyk.github.io/foto-yalynka/"><img src="docs/btn-demo.png" height="52" alt="Спробувати демо"></a>
+<a href="https://myroslavhesyk.github.io/korporatyv/"><img src="docs/btn-demo.png" height="52" alt="Спробувати демо"></a>
 &nbsp;
 <a href="https://t.me/murnyy25"><img src="docs/btn-telegram.png" height="52" alt="Отримати код у Telegram: @murnyy25"></a>
 </p>
