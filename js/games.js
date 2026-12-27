@@ -1,4 +1,6 @@
 // Перелік ігор. Нова гра = рядок тут + екран + сторінка телефона + назва у fy_set_game (setup.sql).
+/** Сторінка телефона для гри. Гра, якої цей файл ще не знає (телефон тримає старий кеш), відкривається за правилом «назва.html». */
+export const guestPage = game => game === 'lobby' || !/^[a-z]+$/.test(game || '') ? '' : GAMES[game] ? GAMES[game].guest : game + '.html';
 export const GAMES = {
   tree: { name: 'Фотоялинка', screen: 'screen.html', guest: 'tree.html', about: 'Гості роблять селфі та стають кульками на великій ялинці' },
   race: { name: 'Гучні гонки', screen: 'race.html', guest: 'race.html', about: 'Гості кричать у телефони, і їхні машинки мчать до фінішу' },
