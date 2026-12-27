@@ -37,7 +37,7 @@ create table if not exists public.photos (
 );
 create index if not exists photos_code_seq on public.photos (code, seq);
 
--- Яку гру зараз показує екран: lobby | tree | race | wish | song | tug | light | goat. Заходи, створені до появи ігор, лишаються ялинкою.
+-- Яку гру зараз показує екран: lobby | tree | race | wish | song | tug | light | goat | bag. Заходи, створені до появи ігор, лишаються ялинкою.
 alter table public.events add column if not exists game text not null default 'tree';
 -- Що ведучий просить побажати; порожньо — стандартне запитання.
 alter table public.events add column if not exists prompt text not null default '';
@@ -141,19 +141,39 @@ create table if not exists public.milkers (
   primary key (code, id)
 ) with (fillfactor = 60);
 
+create table if not exists public.bags (
+  code      text primary key references public.events(code) on delete cascade,
+  round     int not null default 0,
+  picked    bigint,                          -- кого обрано; null: торбинка чекає
+  reveal_at timestamptz not null default now()
+);
+
+create table if not exists public.bag_names (
+  code     text not null references public.events(code) on delete cascade,
+  id       uuid not null,                    -- секрет телефона, екрану не віддається
+  n        bigint generated always as identity,
+  name     text not null,
+  seen     timestamptz not null default now(),
+  won      int,                              -- у якому витягуванні обрано востаннє
+  kicked   boolean not null default false,
+  primary key (code, id)
+) with (fillfactor = 60);
+
 alter table public.events enable row level security;
 alter table public.photos enable row level security;
 alter table public.access_codes enable row level security;
 alter table public.races  enable row level security;
 alter table public.racers enable row level security;
 alter table public.wishes enable row level security;
+alter table public.bags enable row level security;
+alter table public.bag_names enable row level security;
 alter table public.milkings enable row level security;
 alter table public.milkers enable row level security;
 alter table public.tugs enable row level security;
 alter table public.tuggers enable row level security;
 alter table public.songs enable row level security;
 alter table public.song_keys enable row level security;
-revoke all on public.events, public.access_codes, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers, public.milkings, public.milkers from anon, authenticated;
+revoke all on public.events, public.access_codes, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers, public.milkings, public.milkers, public.bags, public.bag_names from anon, authenticated;
 
 create or replace function public.fy_is_host(p_code text, p_key text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -293,7 +313,7 @@ create or replace function public.fy_set_game(p_code text, p_key text, p_game te
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
-  if p_game not in ('lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light', 'goat') then raise exception 'bad_game'; end if;
+  if p_game not in ('lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light', 'goat', 'bag') then raise exception 'bad_game'; end if;
   update public.events set game = p_game where code = p_code and game <> p_game;
 end $$;
 
@@ -690,6 +710,85 @@ begin
   update public.milkers set kicked = true where code = p_code and n = p_n;
 end $$;
 
+/* ---------- Торбинка Святого Миколая ---------- */
+
+create or replace function public.fy_bag_join(p_code text, p_id uuid, p_name text) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_name text := left(trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 20);
+begin
+  if v_name = '' then raise exception 'no_name'; end if;
+  if not exists (select 1 from public.events where code = p_code) then raise exception 'no_event'; end if;
+  if exists (select 1 from public.bag_names where code = p_code and id = p_id and kicked) then raise exception 'kicked'; end if;
+  if not exists (select 1 from public.bag_names where code = p_code and id = p_id)
+     and (select count(*) from public.bag_names where code = p_code) >= 500 then raise exception 'bag_full'; end if;
+  insert into public.bag_names (code, id, name) values (p_code, p_id, v_name)
+  on conflict (code, id) do update set name = excluded.name, seen = now();
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public.fy_bag_tick(p_code text, p_id uuid) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_game text; b public.bags; me public.bag_names; v_wait real; v_who text;
+begin
+  select game into v_game from public.events where code = p_code;
+  if not found then raise exception 'no_event'; end if;
+  update public.bag_names set seen = now() where code = p_code and id = p_id returning * into me;
+  select * into b from public.bags where code = p_code;
+  v_wait := extract(epoch from b.reveal_at - now());
+  if v_wait <= 0 then select name into v_who from public.bag_names where code = p_code and n = b.picked; end if;
+  return json_build_object('game', v_game, 'round', coalesce(b.round, 0), 'drawing', b.picked is not null, 'wait', v_wait,
+    'joined', me.id is not null, 'kicked', coalesce(me.kicked, false), 'mine', me.n is not null and b.picked is not distinct from me.n, 'who', v_who, 'won', me.won is not null,
+    'total', (select count(*) from public.bag_names where code = p_code and not kicked));
+end $$;
+
+create or replace function public.fy_bag_state(p_code text, p_key text) returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare b public.bags;
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  select * into b from public.bags where code = p_code;
+  return json_build_object('round', coalesce(b.round, 0), 'picked', b.picked, 'wait', extract(epoch from b.reveal_at - now()),
+    'names', coalesce((select json_agg(json_build_object('n', t.n, 'name', t.name, 'won', t.won, 'on', t.seen > now() - interval '25 seconds') order by t.n)
+      from public.bag_names t where t.code = p_code and not t.kicked), '[]'::json));
+end $$;
+
+-- Обирає база, а не екран: порівну між усіма, чия сторінка відкрита, бо телефон обраного має засвітитися.
+-- p_again: чи можуть обрані раніше трапитися знову.
+create or replace function public.fy_bag_draw(p_code text, p_key text, p_again boolean) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_n bigint; v_round int;
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  insert into public.bags (code) values (p_code) on conflict do nothing;
+  select round + 1 into v_round from public.bags where code = p_code for update;   -- подвійне натискання не обере двох одразу
+  if exists (select 1 from public.bags where code = p_code and picked is not null and reveal_at > now()) then raise exception 'busy'; end if;
+  if not exists (select 1 from public.bag_names where code = p_code and not kicked) then raise exception 'empty_bag'; end if;
+  if not coalesce(p_again, false) and not exists (select 1 from public.bag_names where code = p_code and not kicked and won is null) then raise exception 'all_won'; end if;
+  select n into v_n from public.bag_names
+    where code = p_code and not kicked and seen > now() - interval '25 seconds' and (coalesce(p_again, false) or won is null)
+    order by gen_random_uuid() limit 1;
+  if v_n is null then raise exception 'all_asleep'; end if;
+  update public.bags set round = v_round, picked = v_n, reveal_at = now() + interval '7 seconds' where code = p_code;
+  update public.bag_names set won = v_round where code = p_code and n = v_n;
+  return json_build_object('round', v_round);
+end $$;
+
+-- p_all = false: сховати обраного й чекати далі; true: ще й повернути в торбинку всіх обраних.
+create or replace function public.fy_bag_reset(p_code text, p_key text, p_all boolean) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  update public.bags set picked = null where code = p_code;
+  if p_all then update public.bag_names set won = null where code = p_code; end if;
+end $$;
+
+create or replace function public.fy_bag_kick(p_code text, p_key text, p_n bigint) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.fy_is_host(p_code, p_key) then raise exception 'not_host'; end if;
+  update public.bag_names set kicked = true where code = p_code and n = p_n;
+end $$;
+
 revoke execute on function
   public.fy_is_host(text, text), public.fy_open_event(text, text, text), public.fy_get_event(text),
   public.fy_add_photo(text, uuid, text, text, text), public.fy_list_photos(text, text, bigint),
@@ -708,7 +807,9 @@ revoke execute on function
   public.fy_tug_start(text, text), public.fy_tug_stop(text, text, text, text), public.fy_tug_kick(text, text, bigint),
   public.fy_light_set(text, text, text, int), public.fy_light_get(text),
   public.fy_goat_join(text, uuid, text, int), public.fy_goat_tick(text, uuid, int, real, real, int, int), public.fy_goat_state(text, text),
-  public.fy_goat_start(text, text, real), public.fy_goat_stop(text, text, text), public.fy_goat_kick(text, text, bigint)
+  public.fy_goat_start(text, text, real), public.fy_goat_stop(text, text, text), public.fy_goat_kick(text, text, bigint),
+  public.fy_bag_join(text, uuid, text), public.fy_bag_tick(text, uuid), public.fy_bag_state(text, text),
+  public.fy_bag_draw(text, text, boolean), public.fy_bag_reset(text, text, boolean), public.fy_bag_kick(text, text, bigint)
 from public, anon, authenticated;
 
 grant execute on function
@@ -728,7 +829,9 @@ grant execute on function
   public.fy_tug_start(text, text), public.fy_tug_stop(text, text, text, text), public.fy_tug_kick(text, text, bigint),
   public.fy_light_set(text, text, text, int), public.fy_light_get(text),
   public.fy_goat_join(text, uuid, text, int), public.fy_goat_tick(text, uuid, int, real, real, int, int), public.fy_goat_state(text, text),
-  public.fy_goat_start(text, text, real), public.fy_goat_stop(text, text, text), public.fy_goat_kick(text, text, bigint)
+  public.fy_goat_start(text, text, real), public.fy_goat_stop(text, text, text), public.fy_goat_kick(text, text, bigint),
+  public.fy_bag_join(text, uuid, text), public.fy_bag_tick(text, uuid), public.fy_bag_state(text, text),
+  public.fy_bag_draw(text, text, boolean), public.fy_bag_reset(text, text, boolean), public.fy_bag_kick(text, text, bigint)
 to anon;
 
 notify pgrst, 'reload schema';

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Торбинка Святого Миколая: екран</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/bag.css">
+</head>
+<body data-host data-state="lobby">
+<canvas id="stage" aria-label="Святий Миколай біля торбинки з листами гостей"></canvas>
+<p id="live" aria-live="assertive"></p>
+<aside id="panel">
+  <h1>Торбинка Святого Миколая</h1>
+  <div id="qr"></div>
+  <p id="how">Скануйте, впишіть ім’я та тримайте сторінку відкритою: телефон обраного засвітиться</p>
+  <p id="count" aria-live="polite"></p>
+  <button class="main-btn" data-act="draw">Обрати когось</button>
+</aside>
+<div id="after" hidden><button class="main-btn" data-act="draw">Обрати ще</button><button data-act="back">Показати QR-код</button></div>
+<p id="list"></p>
+<nav id="bar" aria-label="Керування екраном">
+  <button data-act="again" title="Чи можуть обрані раніше трапитися знову">Обрані грають далі</button>
+  <button data-act="all">Почати спочатку</button>
+  <button data-act="sound" title="M">Звук</button>
+  <button data-act="full" title="F">На весь екран</button>
+  <a id="hub" href="./">До ігор</a>
+</nav>
+<p id="net" role="status" hidden></p>
+<dialog id="ask"><h2>Прибрати з торбинки?</h2><p></p><form method="dialog"><button value="no" autofocus>Залишити</button><button value="yes" class="danger">Прибрати</button></form></dialog>
+<script type="module" src="js/bag-screen.js"></script>
+</body>
+</html>

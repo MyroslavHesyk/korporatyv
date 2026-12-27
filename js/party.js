@@ -6,6 +6,7 @@ import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow } from './ar
 import { makeSlots } from './layout.js';
 import { drawCar } from './cars.js';
 import { drawPerson } from './people.js';
+import { drawBag, drawLetter, drawNicholas } from './nicholas.js';
 import { drawGoat, drawJar, drawStream } from './goat.js';
 import { drawLantern, measure, softLight } from './lantern.js';
 
@@ -33,6 +34,10 @@ const POSTER = {
   goat(g, W, H) {
     const bw = W / 7; for (let i = 0; i < 7; i++) { g.fillStyle = ['#6a4023', '#5f381d', '#70452a'][i % 3]; g.fillRect(i * bw, 0, bw + 1, H); g.fillStyle = '#2e170a66'; g.fillRect(i * bw, 0, 2, H); } const h = softLight('#ffb14a'); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; g.drawImage(h, -W * 0.2, -H * 0.3, W * 1.4, H * 1.3); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     const s = Math.min(H * 0.52, W * 0.6), x = W * 0.42, y = H * 0.63, w = s * 0.29; g.fillStyle = '#e3b04b'; g.fillRect(0, y - s * 0.02, W, s * 0.07); g.fillStyle = '#4a2812'; g.fillRect(0, y + s * 0.05, W, s * 0.07); drawGoat(g, { x, y, s, look: 0, t: 1.3, mood: 0.9 }); drawStream(g, x + s * 0.19, y - s * 0.17, x + s * 0.68, y - w * 1.5, s * 0.028, 0.9, 1); drawJar(g, x + s * 0.68, y, w, 0.6, 1, 0.6);
+  },
+  bag(g, W, H) {
+    g.drawImage(drawBackdrop(W, H, H * 0.62), 0, 0); const h = softLight('#ffcb61'), s = Math.min(H * 0.38, W * 0.44); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(h, W * 0.62 - s * 1.2, H * 0.24 - s * 1.2, s * 2.4, s * 2.4); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    drawNicholas(g, W * 0.24, H * 0.57, s * 1.22, 1, 1); drawBag(g, W * 0.64, H * 0.57, s, { open: 0.8, glow: 0.9 }); drawLetter(g, 'Оля', W * 0.56, H * 0.09, H * 0.066, { a: -0.1 }); drawLetter(g, 'Тарас', W * 0.82, H * 0.15, H * 0.06, { a: 0.12 });
   },
   tug(g, W, H) {
     g.drawImage(drawBackdrop(W, H, H * 0.5), 0, 0); g.fillStyle = '#dce8fa'; g.fillRect(0, H * 0.56, W, H); const s = Math.min(H * 0.42, W * 0.32), y = H * 0.66, rope = y - s * 0.5;

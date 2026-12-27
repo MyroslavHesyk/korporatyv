@@ -81,7 +81,7 @@ test('гру перемикає лише ведучий, новий захід �
   await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: 'race' });
   assert.equal(await game(), 'race');
   await assert.rejects(rpc('fy_set_game', { p_code: e.code, p_key: 'x', p_game: 'tree' }), /not_host/);
-  for (const g of ['lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light', 'goat']) { await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: g }); assert.equal(await game(), g); }
+  for (const g of ['lobby', 'tree', 'race', 'wish', 'song', 'tug', 'light', 'goat', 'bag']) { await rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: g }); assert.equal(await game(), g); }
   await assert.rejects(rpc('fy_set_game', { p_code: e.code, p_key: e.key, p_game: 'poker' }), /bad_game/);
 });
 
@@ -230,4 +230,19 @@ test('коза: надої, фініш, місця, нова гра', async () =
   await rpc('fy_goat_start', { ...h, p_target: 10 }); const z = await st(); assert.deepEqual([z.round, z.target, z.players.length, z.players[0].score, z.players[0].streak], [2, 10, 1, 0, 0]);
   for (const [n, a] of [['fy_goat_state', {}], ['fy_goat_start', { p_target: 5 }], ['fy_goat_stop', { p_state: 'done' }], ['fy_goat_kick', { p_n: 1 }]]) await assert.rejects(rpc(n, { p_code: e.code, p_key: 'x', ...a }), /not_host/);
   await assert.rejects(raw.query('select * from public.milkers'), /permission denied/);
+});
+
+test('торбинка: обирає випадково, без повторів, лише відкриті телефони', async () => {
+  const e = await mk(), h = { p_code: e.code, p_key: e.key }, ids = Array.from({ length: 6 }, () => randomUUID()), sql = async (q, a) => { await raw.exec('reset role'); const r = await raw.query(q, a); await raw.exec('set role anon'); return r.rows; };
+  const enter = (p_id, p_name) => rpc('fy_bag_join', { p_code: e.code, p_id, p_name }), t = p_id => rpc('fy_bag_tick', { p_code: e.code, p_id }), draw = (p_again = false) => rpc('fy_bag_draw', { ...h, p_again }), st = () => rpc('fy_bag_state', h), open = () => sql(`update public.bags set reveal_at = now() - interval '1 second' where code = $1`, [e.code]);
+  await assert.rejects(draw(), /empty_bag/); await assert.rejects(enter(ids[0], '  '), /no_name/); for (const [i, id] of ids.entries()) await enter(id, 'Гість ' + i);
+  assert.equal((await t(ids[0])).drawing, false); await draw(); await assert.rejects(draw(), /busy/);
+  const before = await Promise.all(ids.map(t)); assert.equal(before.filter(x => x.mine).length, 1); assert.ok(before.every(x => x.who === null && x.wait > 5), 'ім’я не видно до відкриття');
+  await open(); const got = new Set([(await t(ids[0])).who]); for (let i = 0; i < 4; i++) { await draw(); await open(); got.add((await t(ids[0])).who); } assert.equal(got.size, 5, 'обрані не повторюються');
+  await sql(`update public.bag_names set seen = now() - interval '5 minutes' where code = $1 and won is null`, [e.code]); await assert.rejects(draw(), /all_asleep/); const s = await st(); assert.equal(s.names.filter(x => !x.on).length, 1); assert.ok(!ids.some(id => JSON.stringify(s).includes(id)));
+  await Promise.all(ids.map(t)); await draw(); await open(); await assert.rejects(draw(), /all_won/); await draw(true); await open(); await rpc('fy_bag_reset', { ...h, p_all: true }); const z = await st(); assert.equal(z.picked, null); assert.ok(z.names.every(x => x.won === null));
+  const n = z.names[0].n; await rpc('fy_bag_kick', { ...h, p_n: n }); assert.equal((await st()).names.length, 5); await assert.rejects(enter(ids[0], 'Гість'), /kicked/);
+  const hits = {}; for (let i = 0; i < 300; i++) { await draw(true); await open(); const p = (await st()).picked; hits[p] = (hits[p] || 0) + 1; } assert.equal(Object.keys(hits).length, 5); assert.ok(!hits[n]); assert.ok(Object.values(hits).every(c => c > 30 && c < 95), JSON.stringify(hits));
+  for (const [f, a] of [['fy_bag_state', {}], ['fy_bag_draw', { p_again: true }], ['fy_bag_reset', { p_all: true }], ['fy_bag_kick', { p_n: 1 }]]) await assert.rejects(rpc(f, { p_code: e.code, p_key: 'x', ...a }), /not_host/);
+  await assert.rejects(raw.query('select * from public.bag_names'), /permission denied/);
 });

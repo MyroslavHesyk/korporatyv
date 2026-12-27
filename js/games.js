@@ -8,4 +8,5 @@ export const GAMES = {
   tug: { name: 'Хто кого?', screen: 'tug.html', guest: 'tug.html', about: 'Дві команди трясуть телефони й перетягують канат' },
   light: { name: 'Вогні вечора', screen: 'light.html', guest: 'light.html', about: 'Телефони мерехтять різними барвами, а екран стає фотозоною' },
   goat: { name: 'Подої козу', screen: 'goat.html', guest: 'goat.html', about: 'У кожного гостя своя коза, дві дійки й один бутель. Хто перший?' },
+  bag: { name: 'Торбинка Миколая', screen: 'bag.html', guest: 'bag.html', about: 'Торбинка випадково обирає гостя, і його телефон засвічується' },
 };

@@ -56,6 +56,12 @@ export const goatState = (code, key) => rpc('fy_goat_state', { p_code: code, p_k
 export const goatStart = (code, key, target) => rpc('fy_goat_start', { p_code: code, p_key: key, p_target: target });
 export const goatStop = (code, key, state) => rpc('fy_goat_stop', { p_code: code, p_key: key, p_state: state });
 export const goatKick = (code, key, n) => rpc('fy_goat_kick', { p_code: code, p_key: key, p_n: n });
+export const bagJoin = (code, id, name) => rpc('fy_bag_join', { p_code: code, p_id: id, p_name: name });
+export const bagTick = (code, id) => rpc('fy_bag_tick', { p_code: code, p_id: id }, 5000);
+export const bagState = (code, key) => rpc('fy_bag_state', { p_code: code, p_key: key }, 6000);
+export const bagDraw = (code, key, again) => rpc('fy_bag_draw', { p_code: code, p_key: key, p_again: again });
+export const bagReset = (code, key, all) => rpc('fy_bag_reset', { p_code: code, p_key: key, p_all: all });
+export const bagKick = (code, key, n) => rpc('fy_bag_kick', { p_code: code, p_key: key, p_n: n });
 export const songList = (code, key) => rpc('fy_event_songs', { p_code: code, p_key: key });
 export const songAudio = (code, key, id) => rpc('fy_event_song', { p_code: code, p_key: key, p_id: id }, 60000);
 
