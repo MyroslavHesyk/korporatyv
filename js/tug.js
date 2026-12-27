@@ -1,10 +1,11 @@
 import * as api from './api.js';
+import './gate.js';
 import { drawBackdrop, glow, rand } from './art.js';
 import { TEAM, drawPerson } from './people.js';
 import { drawQr } from './qr.js';
 
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, params = new URLSearchParams(location.search), demo = params.has('demo');
-const [code = '', key = ''] = demo ? ['DEMO23', ''] : location.hash.slice(1).split('.'), LIMIT = 60;
+const [code = '', key = ''] = demo ? ['DEMO23', ''] : api.hosted(), LIMIT = 60;
 let host = { state: () => api.tugState(code, key), start: () => api.tugStart(code, key), stop: (s, w) => api.tugStop(code, key, s, w), kick: n => api.tugKick(code, key, n) };
 
 /* ---------- стан ---------- */
@@ -61,7 +62,7 @@ async function stop(to, w) { stopping = true; try { await host.stop(to, w); awai
 let busy = null, fails = 0;
 async function refresh(again) { if (busy) { await busy.catch(() => {}); if (!again) return; } busy = host.state(); try { apply(await busy); if (fails) { fails = 0; net(''); } } finally { busy = null; } }
 async function poll() {
-  let wait = state === 'run' ? 420 : 1100; try { await refresh(); } catch (e) { if (e.message === 'not_host') return net('Цей захід видалено або посилання неповне. Відкрийте екран зі списку заходів'); if (++fails > 2) net('Немає зв’язку. Гра продовжиться, щойно він повернеться'); wait = Math.min(5000, 600 * fails); } setTimeout(poll, wait);
+  let wait = state === 'run' ? 420 : 1100; try { await refresh(); } catch (e) { if (e.message === 'not_host') return net(''); if (++fails > 2) net('Немає зв’язку. Гра продовжиться, щойно він повернеться'); wait = Math.min(5000, 600 * fails); } setTimeout(poll, wait);
 }
 
 /* ---------- звук ---------- */
@@ -141,7 +142,7 @@ stage.addEventListener('click', e => { if (state !== 'lobby') return; const x = 
 let idle; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 3000); }; addEventListener('pointermove', wake); addEventListener('keydown', wake);
 let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(resize, 200); });
 async function boot() {
-  if (demo) { const { TugSim } = await import('./tug-sim.js'); host = new TugSim(Math.min(300, +params.get('demo') || 24)); } else $('#hub').href = `party.html${location.search}#${code}.${key}`;
+  if (demo) { const { TugSim } = await import('./tug-sim.js'); host = new TugSim(Math.min(300, +params.get('demo') || 24)); } else $('#hub').href = `party.html${location.search}#${code}`;
   now = performance.now() / 1000; $('[data-act=sound]').setAttribute('aria-pressed', true); drawQr($('#qr'), new URL(`s/${demo ? 'tug.html' : ''}?${code}`, location.href.split(/[?#]/)[0]).href);
   await Promise.race([document.fonts.load('700 40px Commissioner', 'Їa'), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); resize(); wake(); requestAnimationFrame(frame); poll();
   const lock = () => navigator.wakeLock?.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });

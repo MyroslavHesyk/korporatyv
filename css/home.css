@@ -1,11 +1,12 @@
 #art{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
 body{min-height:100dvh}
-main{width:min(520px,100%);padding:clamp(28px,9vh,110px) 24px 60px;margin-left:clamp(0px,8vw,150px)}
+main{width:min(520px,100%);padding:clamp(28px,7vh,90px) 24px 60px;margin-left:clamp(0px,8vw,150px)}
 h1{font-size:clamp(42px,6vw,82px)}
 .lead{font-size:clamp(18px,1.7vw,22px);margin:14px 0 34px;max-width:26em;text-wrap:pretty}
 label{display:block;font-weight:600;margin-bottom:8px}
 form .main-btn{margin-top:14px}
-.demo{margin-top:18px;text-align:center;font-weight:550}.demo a{color:var(--frost);text-underline-offset:4px;margin-left:10px;white-space:nowrap}
+#code-row{margin-top:18px}#access{font-size:22px;letter-spacing:.08em}#code-row .note{margin-top:9px}#active{margin-top:16px;padding:12px 16px;border-radius:14px;background:#0f5a3ccc;font-weight:600}
+#demo{margin-top:34px}#demo h2{font-size:26px}#demo p{color:var(--haze);margin:4px 0 14px}#demo div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}#demo a{padding:13px 14px;border-radius:14px;background:#0a1a44d9;box-shadow:inset 0 0 0 2px #ffffff2e;color:var(--frost);font-weight:600;text-decoration:none;text-align:center}#demo a:hover{background:#1b3677}
 #error{margin-top:14px;padding:12px 16px;border-radius:14px;background:#7a1530;font-weight:550}
 #mine{margin-top:44px;background:#071233d9;border-radius:22px;padding:22px}
 #mine h2{font-size:26px;margin-bottom:6px}

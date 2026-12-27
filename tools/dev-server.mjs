@@ -9,8 +9,9 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const port = +process.env.PORT || 5178;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const { raw, rpc } = await openDb();
-// ключ бібліотеки пісень для локальних перевірок: local-songs-key-0000000000
-await raw.exec(`reset role; insert into public.song_keys values (encode(sha256(convert_to('local-songs-key-0000000000', 'UTF8')), 'hex')), (encode(sha256(convert_to('1234567890', 'UTF8')), 'hex')); set role anon;`);
+// для локальних перевірок: ключ власника local-songs-key-0000000000 і коди доступу 111122223301 … 111122223399
+await raw.exec(`reset role; insert into public.song_keys values (encode(sha256(convert_to('local-songs-key-0000000000', 'UTF8')), 'hex'));
+  insert into public.access_codes (code_hash, no) select encode(sha256(convert_to((111122223300 + n)::text, 'UTF8')), 'hex'), n from generate_series(1, 99) n; set role anon;`);
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');

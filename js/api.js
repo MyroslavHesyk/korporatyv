@@ -13,11 +13,11 @@ async function rpc(fn, args, timeout = 15000) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* не JSON: проксі або сторінка помилки */ }
-  if (!res.ok) throw new ApiError(data?.message || `http_${res.status}`);
+  if (!res.ok) { if (data?.message === 'not_host') dispatchEvent(new Event('nothost')); throw new ApiError(data?.message || `http_${res.status}`); }
   return data;
 }
 
-export const createEvent = title => rpc('fy_create_event', { p_title: title });
+export const openEvent = (access, title) => rpc('fy_open_event', { p_access: access, p_device: browserId(), p_title: title });
 export const getEvent = code => rpc('fy_get_event', { p_code: code });
 export const addPhoto = (code, id, name, image, device) =>
   rpc('fy_add_photo', { p_code: code, p_id: id, p_name: name, p_image: image, p_device: device }, 45000);
@@ -49,13 +49,14 @@ export const tugStop = (code, key, state, winner = '') => rpc('fy_tug_stop', { p
 export const tugKick = (code, key, n) => rpc('fy_tug_kick', { p_code: code, p_key: key, p_n: n });
 export const lightSet = (code, key, light, tempo) => rpc('fy_light_set', { p_code: code, p_key: key, p_light: light, p_tempo: tempo });
 export const lightGet = code => rpc('fy_light_get', { p_code: code }, 6000);
-export const songList = lib => rpc('fy_song_list', { p_lib: lib });
-export const songAudio = (lib, id) => rpc('fy_song_audio', { p_lib: lib, p_id: id }, 60000);
+export const songList = (code, key) => rpc('fy_event_songs', { p_code: code, p_key: key });
+export const songAudio = (code, key, id) => rpc('fy_event_song', { p_code: code, p_key: key, p_id: id }, 60000);
 
-// Ключ закритої бібліотеки пісень. Приходить у посиланні ведучого (третя частина після #) і запам'ятовується.
-export function songKey(fresh) {
-  try { if (fresh) localStorage.fySongKey = fresh; return localStorage.fySongKey || ''; } catch { return fresh || ''; }
-}
+// Секрет браузера: код доступу працює лише разом із ним, тож в іншому браузері той самий код не відкриє ігор.
+export function browserId() { return localStorage.fyBrowser ||= crypto.randomUUID() + crypto.randomUUID(); }
+/** Код, уже активований у цьому браузері: { code, until (мс) } або null. */
+export function access() { try { const a = JSON.parse(localStorage.fyAccess || 'null'); return a && a.until > Date.now() ? a : null; } catch { return null; } }
+export function saveAccess(a) { try { a ? localStorage.fyAccess = JSON.stringify(a) : localStorage.removeItem('fyAccess'); } catch { /* приватний режим */ } }
 
 // Захід зберігається в браузері ведучого, щоб повернутися до нього пізніше.
 const STORE = 'foto-yalynka-events';
@@ -65,3 +66,5 @@ export function savedEvents() {
 export function saveEvents(list) {
   try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { /* приватний режим */ }
 }
+/** Захід, відкритий на цьому екрані. В адресі лише код, ключ ведучого лишається в браузері: скопійована адреса ігор не відкриє. */
+export function hosted() { const code = location.hash.slice(1).split('.')[0], e = savedEvents().find(x => x.code === code); return [code, e?.key || '', e]; }

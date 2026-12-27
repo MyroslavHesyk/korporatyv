@@ -7,7 +7,10 @@ const img = '/9j/' + 'A'.repeat(200);
 const { raw, rpc } = await openDb();
 const add = (code, over = {}) => rpc('fy_add_photo',
   { p_code: code, p_id: randomUUID(), p_name: 'Оля', p_image: img, p_device: randomUUID(), ...over });
-const mk = () => rpc('fy_create_event', { p_title: 'Тест' });
+const DEV = 'браузер-ведучого-0000000000'; let codes = 0;
+async function newAccess() { const c = String(100000000000 + ++codes); await raw.exec('reset role'); await raw.query(`insert into public.access_codes (code_hash, no) values (encode(sha256(convert_to($1, 'UTF8')), 'hex'), $2)`, [c, codes]); await raw.exec('set role anon'); return c; }
+const openEv = (p_access, p_device = DEV, p_title = 'Тест') => rpc('fy_open_event', { p_access, p_device, p_title });
+const mk = async () => openEv(await newAccess());
 const list = (e, after = 0) => rpc('fy_list_photos', { p_code: e.code, p_key: e.key, p_after: after });
 
 test('події ізольовані одна від одної', async () => {
@@ -163,15 +166,14 @@ test('запитання змінює лише ведучий, гості йог
   await assert.rejects(rpc('fy_set_prompt', { p_code: e.code, p_key: 'x', p_prompt: 'а' }), /not_host/);
 });
 
-test('бібліотека пісень відкривається лише за ключем', async () => {
+test('бібліотека: наповнює власник, слухає ведучий із чинним кодом', async () => {
   await raw.exec('reset role'); await raw.exec(`insert into public.song_keys values (encode(sha256(convert_to('ключ', 'UTF8')), 'hex'))`); await raw.exec('set role anon');
   const p_id = randomUUID(), put = (p_lib, over = {}) => rpc('fy_song_put', { p_lib, p_id, p_title: 'Пісня', p_artist: 'Хтось', p_cut: 20, p_dur: 40, p_peaks: JSON.stringify([0, 1]), p_audio: 'AAAA', ...over });
   await assert.rejects(put('x'), /bad_lib/); await assert.rejects(put(null), /bad_lib/); await assert.rejects(put('ключ', { p_audio: '<b>' }), /bad_audio/); await put('ключ'); await put('ключ', { p_title: 'Нова назва' });
-  const l = await rpc('fy_song_list', { p_lib: 'ключ' }); assert.deepEqual([l.length, l[0].title, l[0].peaks, l[0].audio], [1, 'Нова назва', [0, 1], undefined]);
-  assert.equal(await rpc('fy_song_audio', { p_lib: 'ключ', p_id }), 'AAAA');
-  for (const f of ['fy_song_audio', 'fy_song_drop']) await assert.rejects(rpc(f, { p_lib: '', p_id }), /bad_lib/); await assert.rejects(rpc('fy_song_list', { p_lib: '' }), /bad_lib/);
-  for (const t of ['songs', 'song_keys']) await assert.rejects(raw.query(`select * from public.${t}`), /permission denied/); await assert.rejects(rpc('fy_song_check', { p_lib: 'ключ' }), /permission denied/);
-  await rpc('fy_song_drop', { p_lib: 'ключ', p_id }); assert.equal((await rpc('fy_song_list', { p_lib: 'ключ' })).length, 0);
+  const e = await mk(), h = { p_code: e.code, p_key: e.key }, l = await rpc('fy_event_songs', h); assert.deepEqual([l.length, l[0].title, l[0].audio], [1, 'Нова назва', undefined]); assert.equal(await rpc('fy_event_song', { ...h, p_id }), 'AAAA');
+  await assert.rejects(rpc('fy_event_songs', { ...h, p_key: 'x' }), /not_host/); await assert.rejects(rpc('fy_event_song', { ...h, p_key: '', p_id }), /not_host/);
+  for (const t of ['songs', 'song_keys', 'access_codes']) await assert.rejects(raw.query(`select * from public.${t}`), /permission denied/);
+  await assert.rejects(rpc('fy_song_check', { p_lib: 'ключ' }), /permission denied/); await rpc('fy_song_drop', { p_lib: 'ключ', p_id }); assert.equal((await rpc('fy_event_songs', h)).length, 0);
 });
 
 test('канат: команди, старт, перемога рахується один раз', async () => {
@@ -194,4 +196,22 @@ test('світло: керує ведучий, занадто швидкі сп�
   const e = await mk(), set = (p_light, p_tempo, p_key = e.key) => rpc('fy_light_set', { p_code: e.code, p_key, p_light, p_tempo });
   await set('wave', 60); const g = await rpc('fy_light_get', { p_code: e.code }); assert.deepEqual([g.light, g.tempo], ['wave', 60]); assert.ok(Math.abs(g.now - Date.now() / 1000) < 5);
   await assert.rejects(set('party', 400), /bad_light/); await assert.rejects(set('laser', 60), /bad_light/); await assert.rejects(set('party', 60, 'x'), /not_host/);
+});
+
+test('код доступу: одноразовий, прив’язаний до браузера, діє 7 днів', async () => {
+  const c = await newAccess(), other = 'інший-браузер-0000000000000';
+  await assert.rejects(rpc('fy_create_event', { p_title: 'х' }), /does not exist/); await assert.rejects(openEv('123456789012'), /bad_access/); await assert.rejects(openEv(''), /bad_access/); await assert.rejects(openEv(c, 'мало'), /no_device/);
+  const e = await openEv(`${c.slice(0, 4)} ${c.slice(4, 8)}-${c.slice(8)}`), left = e.until - Date.now() / 1000; assert.ok(Math.abs(left - 7 * 86400) < 60);
+  await assert.rejects(openEv(c, other), /access_used/); const e2 = await openEv(c); assert.ok(Math.abs(e2.until - e.until) < 0.01, 'другий захід не подовжує строк');
+  const h = { p_code: e.code, p_key: e.key }; await rpc('fy_set_game', { ...h, p_game: 'race' });
+  await raw.exec('reset role'); await raw.query(`update public.access_codes set until = now() - interval '1 second' where until = (select until from public.events where code = $1)`, [e.code]); await raw.query(`update public.events set until = now() - interval '1 second' where code = $1`, [e.code]); await raw.exec('set role anon');
+  await assert.rejects(openEv(c), /access_expired/); await assert.rejects(openEv(c, other), /access_used/);
+  for (const [f, a] of [['fy_set_game', { p_game: 'tree' }], ['fy_race_start', { p_seconds: 60 }], ['fy_tug_start', {}], ['fy_event_songs', {}], ['fy_race_state', {}], ['fy_light_set', { p_light: 'party', p_tempo: 80 }]]) await assert.rejects(rpc(f, { ...h, ...a }), /not_host/, f);
+});
+
+test('за одним кодом не більше 10 заходів, власник бачить використані коди', async () => {
+  const c = await newAccess(); for (let i = 0; i < 10; i++) await openEv(c); await assert.rejects(openEv(c), /access_events/);
+  await assert.rejects(rpc('fy_access_add', { p_lib: 'x', p_hashes: ['a'.repeat(64)], p_first: 1 }), /bad_lib/); await assert.rejects(rpc('fy_access_list', { p_lib: '' }), /bad_lib/);
+  assert.equal(await rpc('fy_access_add', { p_lib: 'ключ', p_hashes: ['a'.repeat(64), 'b'.repeat(64), 'сміття'], p_first: 900 }), 2); const l = await rpc('fy_access_list', { p_lib: 'ключ' }); assert.deepEqual([l.at(-1).no, l.at(-1).used, l.find(x => x.events === 10).events], [901, null, 10]); assert.ok(!JSON.stringify(l).includes('aaaa'));
+  await assert.rejects(rpc('fy_access_use', { p_access: c, p_device: DEV, p_activate: false }), /permission denied/);
 });

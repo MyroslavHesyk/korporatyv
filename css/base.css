@@ -21,3 +21,5 @@ button{cursor:pointer;border:0;background:none}
 .quiet-btn{display:block;width:100%;padding:13px 20px;color:var(--frost);font-weight:550;font-size:16px;text-align:center;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66}
 .field{width:100%;padding:15px 18px;border-radius:14px;border:2px solid #ffffff3d;background:#0a1a44cc;font-size:17px}
 .field::placeholder{color:#a9c0e6}
+#gate{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:24px;background:#060a22f2;text-align:center}
+#gate>div{max-width:560px}#gate h2{font-size:clamp(30px,5vw,60px)}#gate p{font-size:clamp(17px,1.6vw,24px);margin:18px 0 28px;text-wrap:balance}#gate .main-btn{display:inline-block;width:auto;padding:16px 38px}

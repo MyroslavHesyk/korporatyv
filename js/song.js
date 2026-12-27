@@ -1,11 +1,12 @@
 import * as api from './api.js';
+import './gate.js';
 import { drawBackdrop, glow, rand } from './art.js';
 import { DEMO, findChorus, gainFor, peaks, slice, synth } from './song-audio.js';
 import { allSongs, audioOf, dropSong, pack, putInfo, putSong, unpack } from './song-store.js';
 import { SONGS, nameFromFile } from './songs.js';
 
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, params = new URLSearchParams(location.search), demo = params.has('demo');
-const [code = '', key = ''] = demo ? [] : location.hash.slice(1).split('.'), sleep = ms => new Promise(r => setTimeout(r, ms)), LEN = 25;
+const [code = '', key = ''] = demo ? [] : api.hosted(), sleep = ms => new Promise(r => setTimeout(r, ms)), LEN = 25;
 
 /* ---------- гра ---------- */
 let songs = [], cur = null, state = 'idle', job = 0, ac = null, out = null, an = null, src = null, t0 = 0, dur = 1;
@@ -17,7 +18,7 @@ function show(s) {
   state = s; document.body.dataset.state = s; const known = s === 'original' || s === 'done', number = `Пісня ${active().length - left().length} з ${active().length}`;
   const h = known ? cur.title : { idle: 'Пісня навпаки', empty: 'Пісня навпаки', over: 'Усі пісні зіграно!', loading: 'Слухаємо…', reverse: 'Що це за пісня?', ended: 'Ну що, вгадали?' }[s];
   $('#title').textContent = h; $('#title').classList.toggle('long', h.length > 16);
-  $('#artist').textContent = known ? cur.artist : { over: 'Жодна не повторилася. Можна почати коло заново', idle: 'Вгадайте пісню, що грає задом наперед', empty: 'Введіть код готової бібліотеки або додайте свої пісні' }[s] || number;
+  $('#artist').textContent = known ? cur.artist : { over: 'Жодна не повторилася. Можна почати коло заново', idle: 'Вгадайте пісню, що грає задом наперед', empty: 'Завантажуємо пісні. Можна додати й свої' }[s] || number;
   $('#main').textContent = LABEL[s]; $('#main').disabled = s === 'loading'; $('#orig').disabled = s === 'loading' || s === 'original'; $('#next').disabled = s === 'loading';
   $('#orig').textContent = s === 'done' ? 'Оригінал ще раз' : 'Зіграти оригінал'; $('#next').textContent = s === 'done' ? 'Ще раз навпаки' : 'Наступна пісня'; $('#next').dataset.act = s === 'done' ? 'again' : 'next';
 }
@@ -56,8 +57,8 @@ const actions = {
 };
 document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a && !a.disabled) { a.blur(); actions[a.dataset.act](); } });
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || $('#lib').open) return; const act = { KeyF: 'full', KeyR: 'again', KeyO: 'original', KeyN: 'next' }[e.code]; if (act && !e.target.closest?.('input')) actions[act]();
-  if (e.code === 'Space' && state !== 'empty' && e.target === document.body) { e.preventDefault(); actions.main(); }
+  if (e.ctrlKey || e.metaKey || e.altKey || $('#lib').open) return; const act = { KeyF: 'full', KeyR: 'again', KeyO: 'original', KeyN: 'next' }[e.code]; if (act) actions[act]();
+  if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); actions.main(); }
 });
 
 /* ---------- бібліотека ---------- */
@@ -154,32 +155,29 @@ let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(res
 
 /** Підтягує уривки із закритої бібліотеки. Після першого разу вони вже в браузері, інтернет не потрібен. */
 async function sync() {
-  const lib = api.songKey(); if (!lib) return;
   const tell = t => { if (['idle', 'empty', 'over'].includes(state)) $('#artist').textContent = t; };
   try {
-    const list = await api.songList(lib), ids = new Set(list.map(s => 'lib:' + s.id)); let missing = list.filter(s => !songs.some(x => x.id === 'lib:' + s.id)), n = missing.length, failed = 0, done = 0;
+    const list = await api.songList(code, key), ids = new Set(list.map(s => 'lib:' + s.id)); let missing = list.filter(s => !songs.some(x => x.id === 'lib:' + s.id)), n = missing.length, failed = 0, done = 0;
     for (const s of songs.filter(s => s.lib && !ids.has(s.id))) { await dropSong(s.id); songs = songs.filter(x => x !== s); }
     await Promise.all([0, 1, 2].map(async () => {
       for (let s; (s = missing.shift());) try {
-        const blob = new Blob([Uint8Array.from(atob(await api.songAudio(lib, s.id)), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), info = { id: 'lib:' + s.id, lib: true, title: s.title, artist: s.artist, dur: s.dur, len: s.cut, from: 0, peaks: s.peaks, added: Date.now() };
+        const blob = new Blob([Uint8Array.from(atob(await api.songAudio(code, key, s.id)), c => c.charCodeAt(0))], { type: 'audio/mpeg' }), info = { id: 'lib:' + s.id, lib: true, title: s.title, artist: s.artist, dur: s.dur, len: s.cut, from: 0, peaks: s.peaks, added: Date.now() };
         await putSong(info, blob).catch(() => { info.blob = blob; }); songs.push(info); if (state === 'empty') show('idle'); tell(`Готуємо пісні: ${++done} з ${n}`);
       } catch { failed++; }
     }));
     if (failed) { net(`Не завантажено пісень: ${failed}. Пробуємо ще раз`, 5000); setTimeout(sync, 6000); }
     if (['idle', 'empty'].includes(state)) show(songs.length ? 'idle' : 'empty');
-  } catch (e) { if (e.message === 'bad_lib') return net('Ключ бібліотеки пісень не підходить. Відкрийте посилання з правильним ключем', 8000); if (!songs.length) net('Не вдалося отримати пісні: немає зв’язку. Пробуємо ще раз', 5000); setTimeout(sync, 8000); }
+  } catch (e) { if (e.message === 'not_host') return; if (!songs.length) net('Не вдалося отримати пісні: немає зв’язку. Пробуємо ще раз', 5000); setTimeout(sync, 8000); }
 }
-$('#code').onsubmit = async e => {
-  e.preventDefault(); const pin = $('#pin').value.replace(/[\s-]/g, ''), b = $('#code button'); if (!pin) return $('#pin').focus(); b.disabled = true;
-  try { await api.songList(pin); api.songKey(pin); $('#pin').value = ''; $('#pin').blur(); net(''); await sync(); }
-  catch (err) { net(err.message === 'bad_lib' ? 'Такого коду немає. Перевірте цифри' : 'Немає зв’язку. Спробуйте ще раз', 6000); } finally { b.disabled = false; }
-};
+// Доступ закінчився: уривки з бібліотеки не лишаються в браузері, власні файли ведучого не чіпаємо.
+const purge = () => { stopSound(0.4); for (const s of songs.filter(s => s.lib)) dropSong(s.id).catch(() => {}); }; addEventListener('locked', purge);
 async function boot() {
   if (demo) { songs = await Promise.all(DEMO.map(async (d, i) => { const buf = await synth(d); return { id: 'd' + i, title: d.title, artist: d.artist, demo: d, dur: buf.duration, len: LEN, from: 0, peaks: peaks(buf) }; })); $('[data-act=library]').hidden = true; }
-  else { $('#hub').href = `party.html${location.search}#${code}.${key}`; try { songs = await allSongs(); } catch { net('Браузер не дає зберігати пісні. Відкрийте сайт у звичайному, не приватному вікні'); } }
+  else { $('#hub').href = `party.html${location.search}#${code}`; try { songs = await allSongs(); } catch { net('Браузер не дає зберігати пісні. Відкрийте сайт у звичайному, не приватному вікні'); } }
   await Promise.race([document.fonts.load('400 40px "Yeseva One"', '?Їa'), sleep(2500)]).catch(() => {}); show(songs.length ? 'idle' : 'empty'); resize(); wake(); requestAnimationFrame(frame);
   const lock = () => navigator.wakeLock?.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });
+  if (document.querySelector('#gate')) return purge(); // екран закрито ще до завантаження списку
   if (!demo) sync();
-  if (!demo) for (let i = 0; i < 20; i++) try { await api.setGame(code, key, 'song'); break; } catch (e) { if (e.message === 'not_host') { net('Цей захід видалено або посилання неповне. Відкрийте екран зі списку заходів'); break; } await sleep(3000); }
+  if (!demo) for (let i = 0; i < 20; i++) try { await api.setGame(code, key, 'song'); break; } catch (e) { if (e.message === 'not_host') { net(''); break; } await sleep(3000); }
 }
 boot();

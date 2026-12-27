@@ -1,4 +1,5 @@
 import * as api from './api.js';
+import { untilText } from './gate.js';
 import { GAMES } from './games.js';
 import { drawQr } from './qr.js';
 import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow } from './art.js';
@@ -7,8 +8,7 @@ import { drawCar } from './cars.js';
 import { drawPerson } from './people.js';
 import { drawLantern, measure, softLight } from './lantern.js';
 
-const $ = s => document.querySelector(s), [code = '', key = '', songs = ''] = location.hash.slice(1).split('.');
-if (songs) { api.songKey(songs); history.replaceState(null, '', `${location.pathname}${location.search}#${code}.${key}`); } // ключ пісень запам'ятали, на екрані він не потрібен
+const $ = s => document.querySelector(s), [code = '', key = ''] = api.hosted();
 const POSTER = {
   tree(g, W, H) {
     const h = H * 0.72, x = W / 2, y = H * 0.08; g.drawImage(drawBackdrop(W, H, y + h), 0, 0);
@@ -51,7 +51,7 @@ function paint() {
   for (const c of document.querySelectorAll('.game canvas')) POSTER[c.dataset.game]?.(...size(c));
 }
 for (const [id, game] of Object.entries(GAMES)) {
-  const a = document.createElement('a'); a.className = 'game'; a.href = `${game.screen}${location.search}#${code}.${key}`;
+  const a = document.createElement('a'); a.className = 'game'; a.href = `${game.screen}${location.search}#${code}`;
   a.innerHTML = `<canvas data-game="${id}" aria-hidden="true"></canvas><div><h2>${game.name}</h2><p>${game.about}</p></div>`; $('#games').append(a);
 }
 $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
@@ -59,10 +59,11 @@ drawQr($('#qr'), new URL(`s/?${code}`, location.href.split(/[?#]/)[0]).href);
 paint(); document.fonts.load('400 40px "Yeseva One"', 'Їa').then(paint, () => {}); let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(paint, 200); });
 navigator.wakeLock?.request('screen').catch(() => {});
 
+{ const e = api.hosted()[2]; if (e?.until) $('#until').textContent = `Ігри відкриті до ${untilText(e.until)}`; }
 function net(t) { $('#net').hidden = !t; $('#net').textContent = t; }
 async function connect() { // відкрите меню = телефони чекають на наступну гру
   try { await api.setGame(code, key, 'lobby'); const e = await api.getEvent(code); if (e) { $('#title').textContent = e.title; document.title = e.title; } net(''); }
-  catch (e) { if (e.message === 'not_host') return net('Цей захід видалено або посилання неповне. Відкрийте його зі списку заходів'); net('Немає зв’язку, пробуємо ще раз'); setTimeout(connect, 3000); }
+  catch (e) { if (e.message === 'not_host') return; net('Немає зв’язку, пробуємо ще раз'); setTimeout(connect, 3000); }
 }
 connect();
 addEventListener('pageshow', e => { if (e.persisted) connect(); }); // повернення кнопкою «Назад»

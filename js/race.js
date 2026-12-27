@@ -1,4 +1,5 @@
 import * as api from './api.js';
+import './gate.js';
 import { drawBackdrop, glow, rand } from './art.js';
 import { drawCar } from './cars.js';
 import { drawQr } from './qr.js';
@@ -6,7 +7,7 @@ import { cheer } from './race-words.js';
 
 const $ = s => document.querySelector(s), TAU = Math.PI * 2;
 const params = new URLSearchParams(location.search), demo = params.has('demo');
-const [code = '', key = ''] = demo ? ['DEMO23', ''] : location.hash.slice(1).split('.');
+const [code = '', key = ''] = demo ? ['DEMO23', ''] : api.hosted();
 let host = { state: () => api.raceState(code, key), start: s => api.raceStart(code, key, s), stop: s => api.raceStop(code, key, s), kick: n => api.raceKick(code, key, n) };
 
 /* ---------- стан ---------- */
@@ -98,7 +99,7 @@ async function poll() {
   let wait = state === 'run' ? 450 : 1200;
   try { await refresh(); }
   catch (e) {
-    if (e.message === 'not_host') return net('Цей захід видалено або посилання неповне. Відкрийте екран зі списку заходів');
+    if (e.message === 'not_host') return net('');
     if (++fails > 2) net('Немає зв’язку. Гонка продовжиться, щойно він повернеться'); wait = Math.min(5000, 600 * fails);
   }
   setTimeout(poll, wait);
@@ -282,7 +283,7 @@ let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(res
 
 async function boot() {
   if (demo) { const { RaceSim } = await import('./race-sim.js'); host = new RaceSim(Math.min(300, +params.get('demo') || 12)); }
-  else $('#hub').href = `party.html${location.search}#${code}.${key}`;
+  else $('#hub').href = `party.html${location.search}#${code}`;
   now = performance.now() / 1000; setSec(sec); $('[data-act=sound]').setAttribute('aria-pressed', true);
   drawQr($('#qr'), new URL(`s/${demo ? 'race.html' : ''}?${code}`, location.href.split(/[?#]/)[0]).href);
   await Promise.race([Promise.all(['400 40px "Yeseva One"', '700 40px Commissioner'].map(f => document.fonts.load(f, 'Їa'))), new Promise(r => setTimeout(r, 2500))]).catch(() => {});

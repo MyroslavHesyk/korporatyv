@@ -1,11 +1,12 @@
 import * as api from './api.js';
+import './gate.js';
 import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow, rand } from './art.js';
 import { makeSlots } from './layout.js';
 import { softLight } from './lantern.js';
 import { MODES, TEMPOS, colorAt, hash } from './lights.js';
 import { drawQr } from './qr.js';
 
-const $ = s => document.querySelector(s), TAU = Math.PI * 2, params = new URLSearchParams(location.search), demo = params.has('demo'), [code = '', key = ''] = demo ? ['DEMO23', ''] : location.hash.slice(1).split('.');
+const $ = s => document.querySelector(s), TAU = Math.PI * 2, params = new URLSearchParams(location.search), demo = params.has('demo'), [code = '', key = ''] = demo ? ['DEMO23', ''] : api.hosted();
 const stage = $('#stage'), ctx = stage.getContext('2d'), store = `fyLight:${code}`; let cfg = {}; try { cfg = JSON.parse(localStorage[store] || '{}'); } catch { /* приватний режим */ }
 const saveCfg = () => { try { localStorage[store] = JSON.stringify(cfg); } catch { /* приватний режим */ } };
 let W = 1, H = 1, wide = true, now = 0, clockGap = 0, mode = 'party', tempo = 80, scene = cfg.scene || 0, base, front, bulbs = [], treeLights = [], flakes = [], bokeh = [], flash = 0, busy = false, bits = [];
@@ -74,7 +75,7 @@ let idle; const wake = () => { document.body.classList.remove('idle'); clearTime
 let title = '';
 async function boot() {
   caption(''); marks(); $('[data-act=qr]').setAttribute('aria-pressed', true); drawQr($('#qr'), new URL(`s/${demo ? 'light.html' : ''}?${code}`, location.href.split(/[?#]/)[0]).href); resize(); wake(); requestAnimationFrame(frame);
-  const lock = () => navigator.wakeLock?.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); if (demo) return caption(title = 'Новорічний вечір'); $('#hub').href = `party.html${location.search}#${code}.${key}`;
-  for (let i = 0; i < 20; i++) try { await api.setGame(code, key, 'light'); const t = Date.now(), e = await api.lightGet(code), t2 = Date.now(); clockGap = e.now - (t + t2) / 2000; title = e.title; mode = e.light; tempo = TEMPOS[e.tempo] ? e.tempo : 80; if (tempo !== e.tempo) set(mode, tempo); caption(title); marks(); document.title = `${title}: вогні`; break; } catch (e) { if (e.message === 'not_host') { net('Цей захід видалено або посилання неповне. Відкрийте екран зі списку заходів'); break; } await pause(3000); }
+  const lock = () => navigator.wakeLock?.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); if (demo) return caption(title = 'Новорічний вечір'); $('#hub').href = `party.html${location.search}#${code}`;
+  for (let i = 0; i < 20; i++) try { await api.setGame(code, key, 'light'); const t = Date.now(), e = await api.lightGet(code), t2 = Date.now(); clockGap = e.now - (t + t2) / 2000; title = e.title; mode = e.light; tempo = TEMPOS[e.tempo] ? e.tempo : 80; if (tempo !== e.tempo) set(mode, tempo); caption(title); marks(); document.title = `${title}: вогні`; break; } catch (e) { if (e.message === 'not_host') { net(''); break; } await pause(3000); }
 }
 boot();

@@ -1,11 +1,12 @@
 import * as api from './api.js';
+import './gate.js';
 import { drawBackdrop, glow, rand } from './art.js';
 import { PAPERS, drawLantern, measure, softLight } from './lantern.js';
 import { ASK, IDEAS } from './wish-words.js';
 import { drawQr } from './qr.js';
 
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, params = new URLSearchParams(location.search), demo = params.has('demo');
-const [code = '', key = ''] = demo ? ['DEMO23', ''] : location.hash.slice(1).split('.');
+const [code = '', key = ''] = demo ? ['DEMO23', ''] : api.hosted();
 
 /* ---------- стан ---------- */
 const stage = $('#stage'), ctx = stage.getContext('2d');
@@ -174,7 +175,7 @@ async function poll() {
   try {
     const r = await api.listWishes(code, key, after, wishes.size); if (r.ids) { const ok = new Set(r.ids); for (const id of [...wishes.keys()]) if (!ok.has(id)) drop(id); }
     for (const w of r.wishes) { add(w, !first); after = w.seq; } first = false; if (fails) { fails = 0; net(''); }
-  } catch (e) { if (e.message === 'not_host') return net('Цей захід видалено або посилання неповне. Відкрийте екран зі списку заходів'); if (++fails > 1) net('Немає зв’язку. Нові побажання з’являться, щойно він повернеться'); wait = Math.min(15000, 2000 * fails); }
+  } catch (e) { if (e.message === 'not_host') return net(''); if (++fails > 1) net('Немає зв’язку. Нові побажання з’являться, щойно він повернеться'); wait = Math.min(15000, 2000 * fails); }
   setTimeout(poll, wait);
 }
 async function boot() {
@@ -182,7 +183,7 @@ async function boot() {
   await Promise.race([Promise.all(['400 40px "Yeseva One"', '650 40px Commissioner'].map(f => document.fonts.load(f, 'Їa2'))), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
   resize(); wake(); requestAnimationFrame(frame); const lock = () => navigator.wakeLock?.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });
   if (demo) { const { DEMO } = await import('./wish-words.js'), n = Math.min(200, +params.get('demo') || 24), one = (i, f) => add({ id: 'd' + i, body: DEMO[i % DEMO.length][0] + (i >= DEMO.length * 2 ? ' ' + i : ''), name: DEMO[i % DEMO.length][1], seq: i }, f); for (let i = 0; i < n; i++) one(i, false); let i = n; setInterval(() => { if (!document.hidden && i < n + 40) one(i++, true); }, 11000); return; }
-  $('#hub').href = `party.html${location.search}#${code}.${key}`; poll();
+  $('#hub').href = `party.html${location.search}#${code}`; poll();
   for (let i = 0; i < 20; i++) try { await api.setGame(code, key, 'wish'); const e = await api.getEvent(code); if (e) { setAsk(e.prompt); document.title = `${e.title}: побажання`; } break; } catch (e) { if (e.message === 'not_host') break; await new Promise(r => setTimeout(r, 3000)); }
 }
 boot();

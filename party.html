@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/party.css">
 </head>
-<body>
+<body data-host>
 <canvas id="sky" aria-hidden="true"></canvas>
 <main>
   <h1 id="title">Корпоратив</h1>
@@ -19,7 +19,7 @@
     <p>Скануйте один раз: телефон сам відкриє кожну гру</p>
   </aside>
 </main>
-<nav id="bar"><button id="full">На весь екран</button><a href="./">Усі заходи</a></nav>
+<nav id="bar"><button id="full">На весь екран</button><a href="./">Усі заходи</a><span id="until"></span></nav>
 <p id="net" role="status" hidden></p>
 <script type="module" src="js/party.js"></script>
 </body>

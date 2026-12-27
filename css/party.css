@@ -12,6 +12,6 @@ aside{align-self:center;text-align:center}
 #qr{padding:6%;background:#fff;border-radius:7%;box-shadow:0 1.5vh 5vh #020a2088;line-height:0}#qr svg{width:100%;height:auto;display:block}
 aside p{font-size:clamp(15px,min(1.3vw,2.5vh),40px);font-weight:550;margin-top:1em;text-wrap:balance;text-shadow:0 0 .7em #04102c}
 #bar{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:18px;background:#071233cc}
-#bar *{padding:9px 15px;border-radius:12px;font-size:15px;font-weight:550;color:var(--frost);text-decoration:none;white-space:nowrap}#bar *:hover{background:#ffffff1f}
+#bar *{padding:9px 15px;border-radius:12px;font-size:15px;font-weight:550;color:var(--frost);text-decoration:none;white-space:nowrap}#bar :is(a,button):hover{background:#ffffff1f}#until{color:var(--haze)!important}#until:empty{display:none}
 #net{position:fixed;left:20px;top:18px;padding:9px 15px;border-radius:12px;background:#5c1022;font-weight:550}
 @media (max-aspect-ratio:11/10){main{grid-template-columns:1fr;grid-template-rows:auto}h1{grid-column:1}#games{grid-template-columns:1fr}aside{width:min(60vw,34vh);margin:auto}}

@@ -1,28 +1,23 @@
 import * as api from './api.js';
 import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow } from './art.js';
+import { untilText } from './gate.js';
 import { makeSlots } from './layout.js';
 
-const $ = s => document.querySelector(s);
-const screenUrl = e => new URL(`party.html#${e.code}.${e.key}`, location.href.split(/[?#]/)[0]).href;
-
-const hostLink = e => screenUrl(e) + (api.songKey() ? '.' + api.songKey() : ''); // з ключем пісень, щоб вони були й на іншому комп'ютері
-{ const k = location.hash.match(/^#songs=([\w-]{20,})$/); if (k) { api.songKey(k[1]); history.replaceState(null, '', location.pathname + location.search); } }
+const $ = s => document.querySelector(s), screenUrl = e => new URL(`party.html#${e.code}`, location.href.split(/[?#]/)[0]).href;
 
 function render() {
+  const a = api.access(); $('#code-row').hidden = !!a; $('#active').hidden = !a; if (a) $('#active').textContent = `Код активний у цьому браузері до ${untilText(a.until)}`;
   const list = api.savedEvents(); $('#mine').hidden = !list.length; $('#list').replaceChildren();
   for (const e of list) {
-    const li = document.createElement('li');
-    li.innerHTML = '<b></b><a class="open">Відкрити</a><small></small><div class="row"><button class="copy">Скопіювати посилання ведучого</button><button class="del">Видалити</button></div>';
-    li.querySelector('b').textContent = e.title;
-    li.querySelector('small').textContent = new Date(e.at).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }) + ', код ' + e.code;
-    li.querySelector('a').href = screenUrl(e);
-    li.querySelector('.copy').onclick = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(hostLink(e)); b.textContent = 'Скопійовано'; } catch { prompt('Посилання ведучого:', hostLink(e)); } setTimeout(() => b.textContent = 'Скопіювати посилання ведучого', 2000); };
+    const li = document.createElement('li'), over = e.until && e.until <= Date.now(); li.innerHTML = '<b></b><a class="open">Відкрити</a><small></small><div class="row"><button class="del">Видалити</button></div>';
+    li.querySelector('b').textContent = e.title; li.querySelector('small').textContent = over ? 'Час дії коду минув' : e.until ? `Відкрито до ${untilText(e.until)}` : new Date(e.at).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (over) li.querySelector('.open').remove(); else li.querySelector('.open').href = screenUrl(e);
     li.querySelector('.del').onclick = () => {
-      const d = $('#ask'); d.querySelector('p').textContent = `«${e.title}» і всі його фото зникнуть назавжди.`; d.returnValue = 'no';
+      const d = $('#ask'); d.querySelector('p').textContent = `«${e.title}», усі його фото й побажання зникнуть назавжди. Код доступу при цьому не втрачається.`; d.returnValue = 'no';
       d.onclose = async () => {
         if (d.returnValue !== 'yes') return;
         try { await api.deleteEvent(e.code, e.key); }
-        catch (err) { if (err.message !== 'not_host') return fail('Захід не видалено: немає зв’язку з базою. Спробуйте ще раз'); } // not_host: його вже немає
+        catch (err) { if (err.message !== 'not_host') return fail('Не видалено: немає зв’язку з базою. Спробуйте ще раз'); } // not_host: строк минув або його вже немає
         api.saveEvents(api.savedEvents().filter(x => x.code !== e.code)); render();
       };
       d.showModal();
@@ -32,15 +27,25 @@ function render() {
 }
 function fail(t) { $('#error').textContent = t; $('#error').hidden = !t; }
 
+const ERR = {
+  bad_access: 'Такого коду немає. Перевірте всі 12 цифр',
+  access_used: 'Цей код уже використали в іншому браузері. Кожен код працює лише там, де його ввели вперше',
+  access_expired: 'Сім днів дії цього коду минули. Потрібен новий код',
+  access_events: 'За цим кодом уже створено 10 корпоративів. Відкрийте один із них у списку нижче',
+  not_configured: 'Базу даних ще не підключено. Демо працює і без неї',
+};
+$('#access').oninput = e => { const n = e.target.value.replace(/\D/g, '').slice(0, 12), at = e.target.selectionStart === e.target.value.length; if (at) e.target.value = n.replace(/(\d{4})(?=\d)/g, '$1 '); };
 $('#new').onsubmit = async ev => {
-  ev.preventDefault(); fail(''); $('#create').disabled = true;
-  const title = $('#title').value.trim() || $('#title').placeholder;
+  ev.preventDefault(); fail(''); const saved = api.access(), access = saved?.code || $('#access').value.replace(/\D/g, ''), title = $('#title').value.trim() || $('#title').placeholder;
+  if (access.length !== 12) { fail('Введіть код доступу: 12 цифр. Без коду можна подивитися демо нижче'); return $('#access').focus(); }
+  try { api.browserId(); } catch { return fail('Браузер не дає зберегти код. Відкрийте сайт у звичайному вікні, не в приватному'); }
+  $('#create').disabled = true;
   try {
-    const { code, key } = await api.createEvent(title), e = { code, key, title, at: Date.now() };
-    api.saveEvents([e, ...api.savedEvents()]); location.href = screenUrl(e);
+    const r = await api.openEvent(access, title), e = { code: r.code, key: r.key, title, at: Date.now(), until: r.until * 1000 };
+    api.saveAccess({ code: access, until: e.until }); api.saveEvents([e, ...api.savedEvents()]); location.href = screenUrl(e);
   } catch (e) {
-    fail(e.message === 'not_configured' ? 'Базу даних ще не підключено. Демо працює і без неї'
-      : 'База даних не відповідає. Якщо сайтом довго не користувалися, відкрийте проєкт у Supabase і натисніть Restore');
+    if (saved && ['bad_access', 'access_used', 'access_expired'].includes(e.message)) { api.saveAccess(null); render(); }
+    fail(ERR[e.message] || 'База даних не відповідає. Перевірте інтернет і спробуйте ще раз');
   } finally { $('#create').disabled = false; }
 };
 

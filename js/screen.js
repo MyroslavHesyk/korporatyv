@@ -1,4 +1,5 @@
 import * as api from './api.js';
+import './gate.js';
 import { makeSlots, tierFor } from './layout.js';
 import { RIMS, canvas, demoFace, drawBackdrop, drawStar, drawTree, garland, glassBall, glow, photoBall, rand } from './art.js';
 import { drawQr } from './qr.js';
@@ -8,7 +9,7 @@ const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
 const params = new URLSearchParams(location.search);
 const demo = params.has('demo');
-const [code = '', key = ''] = demo ? ['DEMO23', ''] : location.hash.slice(1).split('.');
+const [code = '', key = ''] = demo ? ['DEMO23', ''] : api.hosted();
 
 /* ---------- стан ---------- */
 const stage = $('#stage'), ctx = stage.getContext('2d');
@@ -367,7 +368,7 @@ async function poll() {
     }
     if (netFails) { netFails = 0; net(''); }
   } catch (e) {
-    if (e.message === 'not_host') return net('Цей захід видалено або посилання неповне. Відкрийте екран зі списку заходів');
+    if (e.message === 'not_host') return net('');
     if (e.message === 'not_configured') return net('Базу даних ще не підключено');
     if (++netFails > 1) net('Немає зв’язку. Нові фото з’являться, щойно він повернеться');
     wait = Math.min(15000, 2000 * netFails);
@@ -396,7 +397,7 @@ async function start() {
     return;
   }
   setTitle('Фотоялинка');
-  $('#hub').href = `party.html${location.search}#${code}.${key}`;
+  $('#hub').href = `party.html${location.search}#${code}`;
   poll();
   (async () => { for (let i = 0; i < 20; i++) try { await api.setGame(code, key, 'tree'); break; } catch (e) { if (e.message === 'not_host') break; await new Promise(r => setTimeout(r, 3000)); } })();
   for (let i = 0; i < 20; i++) {
