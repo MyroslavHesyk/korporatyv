@@ -1,5 +1,5 @@
 // Оплата через WayForPay. Supabase → Edge Functions → pay, «Verify JWT» вимкнено: WayForPay не вміє надсилати ключ Supabase.
-// Секрети (Edge Functions → Secrets): WFP_ACCOUNT — Merchant login, WFP_KEY — Merchant secret key. У репозиторії їх немає і бути не повинно.
+// Секрет WFP_KEY (Edge Functions → Secrets) — це Merchant secret key з кабінету WayForPay. У репозиторії його немає і бути не повинно.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, apikey, authorization', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
@@ -60,7 +60,9 @@ export function makePay(env, rpc, net = fetch) {
 
 const D = globalThis.Deno;
 if (D?.serve) {
-  const get = k => D.env.get(k), base = get('SUPABASE_URL'), role = get('SUPABASE_SERVICE_ROLE_KEY');
-  const rpc = async (fn, args) => { const r = await fetch(`${base}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: role, authorization: `Bearer ${role}` }, body: JSON.stringify(args) }), t = await r.text(), d = t ? JSON.parse(t) : null; if (!r.ok) throw new Error(d?.message || 'db'); return d; };
-  D.serve(makePay({ WFP_ACCOUNT: get('WFP_ACCOUNT'), WFP_KEY: get('WFP_KEY'), PRICE: get('PRICE'), WFP_DOMAIN: 'myroslavhesyk.github.io', SITE: 'https://myroslavhesyk.github.io/korporatyv/', SELF: `${base}/functions/v1/pay` }, rpc));
+  const get = k => D.env.get(k), base = get('SUPABASE_URL'), role = JSON.parse(get('SUPABASE_SECRET_KEYS') || '{}').default || get('SUPABASE_SERVICE_ROLE_KEY');
+  // новий ключ sb_secret_… не JWT, тож іде лише в apikey; старому потрібен ще й Authorization
+  const auth = { apikey: role, ...(role?.startsWith('eyJ') ? { authorization: `Bearer ${role}` } : {}) };
+  const rpc = async (fn, args) => { const r = await fetch(`${base}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json', ...auth }, body: JSON.stringify(args) }), t = await r.text(), d = t ? JSON.parse(t) : null; if (!r.ok) throw new Error(d?.message || 'db'); return d; };
+  D.serve(makePay({ WFP_ACCOUNT: get('WFP_ACCOUNT') || 'myroslavhesyk_github_io', WFP_KEY: get('WFP_KEY'), PRICE: get('PRICE'), WFP_DOMAIN: 'myroslavhesyk.github.io', SITE: 'https://myroslavhesyk.github.io/korporatyv/', SELF: `${base}/functions/v1/pay` }, rpc));
 }
