@@ -1,6 +1,6 @@
 import * as api from './api.js';
 import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow } from './art.js';
-import { PAY_URL } from './config.js';
+import { PAY_OPEN } from './config.js';
 import { untilText } from './gate.js';
 import { makeSlots } from './layout.js';
 
@@ -65,7 +65,7 @@ function art() {
   const { d, slots } = makeSlots(24); slots.forEach((s, i) => { const o = glassBall(d * h * 0.8, (i * 7 + (i >> 2)) % 4); g.drawImage(o, x + s.x * h - o.width / 2, y + s.y * h - o.height / 2); });
   const st = drawStar(h * 0.058); g.drawImage(st, x - st.width / 2, y - h * 0.012 - st.height / 2);
 }
-if (PAY_URL) {
+if (PAY_OPEN) {
   $('#buy-btn').hidden = false; $('#buy-ask').hidden = true; $('#tg').classList.add('quiet');
   const err = t => { $('#buy-error').textContent = t; $('#buy-error').hidden = !t; };
   $('#buy-btn').onclick = async () => {
