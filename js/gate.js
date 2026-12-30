@@ -7,7 +7,7 @@ let shut = false;
 export function lockScreen() {
   if (shut) return; shut = true; const e = hosted()[2], late = e?.until && e.until <= Date.now(), d = document.createElement('div'); d.id = 'gate'; d.setAttribute('role', 'alertdialog');
   d.innerHTML = '<div><h2></h2><p></p><a class="main-btn">На головну</a></div>'; d.querySelector('h2').textContent = late ? 'Час дії коду минув' : 'Потрібен код доступу';
-  d.querySelector('p').textContent = late ? 'Код відкриває ігри на 7 днів. Щоб провести ще один корпоратив, введіть новий код на головній сторінці.' : 'Ігри відкриваються в тому браузері, де ввели код. Введіть свій код на головній сторінці.';
+  d.querySelector('p').textContent = late ? 'Щоб провести ще одне свято, введіть новий код на головній сторінці.' : 'Ігри відкриваються в тому браузері, де ввели код. Введіть свій код на головній сторінці.';
   d.querySelector('a').href = new URL('./', location.href.split(/[?#]/)[0]); document.body.append(d); d.querySelector('a').focus(); addEventListener('keydown', k => { if (k.key !== 'Enter' && k.key !== 'Tab') { k.stopImmediatePropagation(); k.preventDefault(); } }, true); dispatchEvent(new Event('locked'));
 }
 if (document.body.dataset.host !== undefined && !new URLSearchParams(location.search).has('demo')) {

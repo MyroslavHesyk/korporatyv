@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { openDb } from './db.mjs';
 
 const img = '/9j/' + 'A'.repeat(200);
@@ -207,6 +207,18 @@ test('код доступу: одноразовий, прив’язаний д�
   await raw.exec('reset role'); await raw.query(`update public.access_codes set until = now() - interval '1 second' where until = (select until from public.events where code = $1)`, [e.code]); await raw.query(`update public.events set until = now() - interval '1 second' where code = $1`, [e.code]); await raw.exec('set role anon');
   await assert.rejects(openEv(c), /access_expired/); await assert.rejects(openEv(c, other), /access_used/);
   for (const [f, a] of [['fy_set_game', { p_game: 'tree' }], ['fy_race_start', { p_seconds: 60 }], ['fy_tug_start', {}], ['fy_event_songs', {}], ['fy_race_state', {}], ['fy_light_set', { p_light: 'party', p_tempo: 80 }]]) await assert.rejects(rpc(f, { ...h, ...a }), /not_host/, f);
+});
+
+test('спільний код: багато браузерів, один строк, межа людей, закриття', async () => {
+  const c = '202700000001', hash = createHash('sha256').update(c).digest('hex'), until = new Date(Date.now() + 5 * 864e5).toISOString(), D = i => `родина-номер-${i}-0000000000000`, share = (o = {}) => rpc('fy_access_share', { p_lib: 'ключ', p_hash: hash, p_no: 800, p_until: until, p_seats: 3, ...o });
+  await assert.rejects(share({ p_lib: 'x' }), /bad_lib/); await assert.rejects(share({ p_seats: 0 }), /bad_share/); await assert.rejects(share({ p_hash: 'x' }), /bad_share/); await assert.rejects(share({ p_until: new Date(Date.now() + 40 * 864e5).toISOString() }), /bad_share/); assert.equal(await share(), true);
+  const ev = []; for (let i = 0; i < 3; i++) ev.push(await openEv(c, D(i))); assert.equal(new Set(ev.map(e => e.code)).size, 3); for (const e of ev) assert.ok(Math.abs(e.until * 1000 - Date.parse(until)) < 1000, 'строк спільний, а не 7 днів від введення');
+  await assert.rejects(rpc('fy_set_game', { p_code: ev[0].code, p_key: ev[1].key, p_game: 'race' }), /not_host/, 'чужий захід не відкрити');
+  await assert.rejects(openEv(c, D(3)), /access_full/); for (let i = 0; i < 9; i++) await openEv(c, D(0)); await assert.rejects(openEv(c, D(0)), /access_events/); await openEv(c, D(1));
+  const row = (await rpc('fy_access_list', { p_lib: 'ключ' })).find(x => x.no === 800); assert.deepEqual([row.seats, row.people, row.events], [3, 3, 13]);
+  await share({ p_seats: 4 }); await openEv(c, D(3)); await share({ p_until: new Date(Date.now() - 1000).toISOString() }); await assert.rejects(openEv(c, D(9)), /access_expired/); await assert.rejects(openEv(c, D(0)), /access_expired/); await rpc('fy_set_game', { p_code: ev[0].code, p_key: ev[0].key, p_game: 'race' });
+  const one = await newAccess(); await openEv(one); assert.equal(await share({ p_hash: createHash('sha256').update(one).digest('hex') }), false, 'одноразовий код спільним не стає'); await assert.rejects(openEv(one, D(5)), /access_used/);
+  await assert.rejects(raw.query('select * from public.access_devices'), /permission denied/);
 });
 
 test('за одним кодом не більше 10 заходів, власник бачить використані коди', async () => {

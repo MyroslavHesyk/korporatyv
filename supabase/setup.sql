@@ -25,6 +25,15 @@ create table if not exists public.access_codes (
   until     timestamptz,
   events    int not null default 0
 );
+-- Спільний код: seats — скільки браузерів можуть його ввести, строк один на всіх. Порожньо — звичайний одноразовий код.
+alter table public.access_codes add column if not exists seats int;
+create table if not exists public.access_devices (
+  code_hash text not null references public.access_codes(code_hash) on delete cascade,
+  device    text not null,                   -- sha256 секрету браузера
+  used_at   timestamptz not null default now(),
+  events    int not null default 0,
+  primary key (code_hash, device)
+);
 
 create table if not exists public.photos (
   id         uuid primary key,
@@ -162,6 +171,7 @@ create table if not exists public.bag_names (
 alter table public.events enable row level security;
 alter table public.photos enable row level security;
 alter table public.access_codes enable row level security;
+alter table public.access_devices enable row level security;
 alter table public.races  enable row level security;
 alter table public.racers enable row level security;
 alter table public.wishes enable row level security;
@@ -173,7 +183,7 @@ alter table public.tugs enable row level security;
 alter table public.tuggers enable row level security;
 alter table public.songs enable row level security;
 alter table public.song_keys enable row level security;
-revoke all on public.events, public.access_codes, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers, public.milkings, public.milkers, public.bags, public.bag_names from anon, authenticated;
+revoke all on public.events, public.access_codes, public.access_devices, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers, public.milkings, public.milkers, public.bags, public.bag_names from anon, authenticated;
 
 create or replace function public.fy_is_host(p_code text, p_key text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -187,7 +197,8 @@ $$;
 
 drop function if exists public.fy_create_event(text);   -- раніше захід міг створити будь-хто
 
--- Перевіряє код і за потреби активує його для цього браузера на 7 днів.
+-- Перевіряє код і за потреби активує його для цього браузера: одноразовий на 7 днів, спільний до його загального строку.
+-- events у відповіді — скільки заходів уже створено за кодом, а для спільного коду скільки створено в цьому браузері.
 create or replace function public.fy_access_use(p_access text, p_device text, p_activate boolean) returns public.access_codes
 language plpgsql volatile security definer set search_path = '' as $$
 declare a public.access_codes; v_device text := encode(sha256(convert_to(coalesce(p_device, ''), 'UTF8')), 'hex');
@@ -196,6 +207,16 @@ begin
   select * into a from public.access_codes
     where code_hash = encode(sha256(convert_to(regexp_replace(coalesce(p_access, ''), '[^0-9]', '', 'g'), 'UTF8')), 'hex') for update;
   if not found then raise exception 'bad_access'; end if;
+  if a.seats is not null then
+    if a.until <= now() then raise exception 'access_expired'; end if;
+    select d.events into a.events from public.access_devices d where d.code_hash = a.code_hash and d.device = v_device;
+    if not found then
+      if (select count(*) from public.access_devices d where d.code_hash = a.code_hash) >= a.seats then raise exception 'access_full'; end if;
+      if p_activate then insert into public.access_devices (code_hash, device) values (a.code_hash, v_device); end if;
+      a.events := 0;
+    end if;
+    return a;
+  end if;
   if a.used_at is null then
     if p_activate then
       update public.access_codes set device = v_device, used_at = now(), until = now() + interval '7 days'
@@ -219,6 +240,8 @@ begin
   a := public.fy_access_use(p_access, p_device, true);
   if a.events >= 10 then raise exception 'access_events'; end if;
   update public.access_codes set events = events + 1 where code_hash = a.code_hash;
+  update public.access_devices set events = events + 1
+    where code_hash = a.code_hash and device = encode(sha256(convert_to(p_device, 'UTF8')), 'hex');
   -- фото гостей не зберігаються вічно
   delete from public.events where created_at < now() - interval '30 days';
   loop
@@ -502,11 +525,23 @@ begin
   get diagnostics v_n = row_count; return v_n;
 end $$;
 
+-- Власник: створити спільний код або змінити його строк і кількість браузерів. Строк «зараз» закриває код для нових людей.
+create or replace function public.fy_access_share(p_lib text, p_hash text, p_no int, p_until timestamptz, p_seats int) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform public.fy_song_check(p_lib);
+  if p_hash is null or p_hash !~ '^[0-9a-f]{64}$' or p_until is null or p_until > now() + interval '31 days' or p_seats is null or p_seats not between 1 and 1000 then raise exception 'bad_share'; end if;
+  insert into public.access_codes as c (code_hash, no, used_at, until, seats) values (p_hash, p_no, now(), p_until, p_seats)
+  on conflict (code_hash) do update set until = excluded.until, seats = excluded.seats where c.seats is not null;
+  return found;
+end $$;
+
 create or replace function public.fy_access_list(p_lib text) returns json
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform public.fy_song_check(p_lib);
-  return coalesce((select json_agg(json_build_object('no', no, 'used', used_at, 'until', until, 'events', events) order by no) from public.access_codes), '[]'::json);
+  return coalesce((select json_agg(json_build_object('no', no, 'used', used_at, 'until', until, 'events', events, 'seats', seats,
+    'people', (select count(*) from public.access_devices d where d.code_hash = c.code_hash)) order by no) from public.access_codes c), '[]'::json);
 end $$;
 
 create or replace function public.fy_song_put(p_lib text, p_id uuid, p_title text, p_artist text, p_cut real, p_dur real, p_peaks json, p_audio text) returns void
@@ -801,7 +836,7 @@ revoke execute on function
   public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[]),
   public.fy_song_check(text), public.fy_access_use(text, text, boolean),
   public.fy_event_songs(text, text), public.fy_event_song(text, text, uuid), public.fy_song_drop(text, uuid),
-  public.fy_access_add(text, text[], int), public.fy_access_list(text),
+  public.fy_access_add(text, text[], int), public.fy_access_list(text), public.fy_access_share(text, text, int, timestamptz, int),
   public.fy_song_put(text, uuid, text, text, real, real, json, text),
   public.fy_tug_join(text, uuid, text, text), public.fy_tug_tick(text, uuid, int, real, real), public.fy_tug_state(text, text),
   public.fy_tug_start(text, text), public.fy_tug_stop(text, text, text, text), public.fy_tug_kick(text, text, bigint),
@@ -823,7 +858,7 @@ grant execute on function
   public.fy_set_prompt(text, text, text), public.fy_add_wish(text, uuid, text, text, text),
   public.fy_list_wishes(text, text, bigint, int), public.fy_delete_wishes(text, text, uuid[]),
   public.fy_event_songs(text, text), public.fy_event_song(text, text, uuid), public.fy_song_drop(text, uuid),
-  public.fy_access_add(text, text[], int), public.fy_access_list(text),
+  public.fy_access_add(text, text[], int), public.fy_access_list(text), public.fy_access_share(text, text, int, timestamptz, int),
   public.fy_song_put(text, uuid, text, text, real, real, json, text),
   public.fy_tug_join(text, uuid, text, text), public.fy_tug_tick(text, uuid, int, real, real), public.fy_tug_state(text, text),
   public.fy_tug_start(text, text), public.fy_tug_stop(text, text, text, text), public.fy_tug_kick(text, text, bigint),
