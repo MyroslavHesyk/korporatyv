@@ -105,7 +105,7 @@
 <h3 align="center">Хочете провести такий корпоратив у себе?</h3>
 
 <p align="center">
-Напишіть у Telegram <a href="https://t.me/murnyy25"><b>@murnyy25</b></a> і отримайте код повного доступу.
+<a href="https://myroslavhesyk.github.io/korporatyv/#buy"><b>Купіть код на сайті за 199 грн</b></a>, він з’явиться одразу після оплати.<br>Є запитання? Пишіть у Telegram <a href="https://t.me/murnyy25"><b>@murnyy25</b></a>.
 </p>
 
 <p align="center">

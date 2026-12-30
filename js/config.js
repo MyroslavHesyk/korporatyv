@@ -8,7 +8,7 @@ export const API_URL = local ? location.origin : SUPABASE_URL;
 export const API_KEY = local ? 'local' : SUPABASE_KEY;
 // Оплата на сайті: функція supabase/functions/pay.
 export const PAY_URL = `${API_URL}/functions/v1/pay`;
-// Чи бачать кнопку «Купити» всі. Поставити true, коли магазин WayForPay стане Active: до того платежі повертаються покупцям.
+// Чи бачать кнопку «Купити» всі. Поставити false, щоб тимчасово спинити продаж: лишиться кнопка Telegram.
 // Для перевірки кнопка завжди є за адресою ?pay
-const PAY_READY = false;
+const PAY_READY = true;
 export const PAY_OPEN = PAY_READY || local || new URLSearchParams(location.search).has('pay');
