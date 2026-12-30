@@ -49,7 +49,7 @@
 4. У кабінеті WayForPay → Повідомлення: Service URL `…/functions/v1/pay?a=callback`, скасування оплати `…/functions/v1/pay?a=return`. Адресу сайту туди не вписувати: WayForPay надсилає POST, а GitHub Pages відповідає на нього 405.
 5. Коли магазин стане Active, у `js/config.js` поставити `PAY_READY = true` і виконати `npm run stamp`. До активації WayForPay повертає платежі покупцям, тож кнопка є лише за адресою `?pay`.
 
-Ціна: `PRICE` у функції (типово 199) та сторінки `index.html`, `oferta.html`, `refund.html`. Дані продавця: блоки `<!--seller-->` у `contacts.html` й `oferta.html`.
+Ціна міняється у двох місцях разом: секрет `PRICE` в Supabase → Edge Functions → Secrets (без нього 199) та сторінки `index.html`, `oferta.html`, `refund.html`. Дані продавця: блоки `<!--seller-->` у `contacts.html` й `oferta.html`.
 
 Локально `npm run dev` показує несправжню сторінку оплати, а з `WFP_REAL=1` відкриває тестовий магазин WayForPay.
 

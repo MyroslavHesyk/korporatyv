@@ -45,5 +45,5 @@ test('повернення коштів закриває код', async () => {
 test('повернення з оплати, вимкнена оплата, однакова ціна всюди', async () => {
   const back = u => app(new Request('https://fn/pay?a=return&ref=' + u, { method: 'POST' })).then(r => [r.status, r.headers.get('location')]); assert.deepEqual(await back('K123456789ABC'), [303, 'https://site/buy.html#K123456789ABC']); assert.deepEqual(await back('https://evil'), [303, 'https://site/buy.html']);
   assert.equal((await post('create', { key: secret() }, makePay({}, svc)))[1].message, 'pay_off');
-  for (const p of ['index.html', 'oferta.html', 'refund.html']) assert.ok((await readFile(new URL('../' + p, import.meta.url), 'utf8')).includes(`class="price">${env.PRICE || 199} грн<`), p);
+  const prices = []; for (const p of ['index.html', 'oferta.html', 'refund.html']) prices.push((await readFile(new URL('../' + p, import.meta.url), 'utf8')).match(/class="price">(\d+) грн</)[1]); assert.equal(new Set(prices).size, 1, 'ціна на сторінках різна: ' + prices);
 });
