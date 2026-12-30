@@ -1,5 +1,6 @@
 import * as api from './api.js';
 import { drawBackdrop, drawStar, drawTree, garland, glassBall, glow } from './art.js';
+import { PAY_URL } from './config.js';
 import { untilText } from './gate.js';
 import { makeSlots } from './layout.js';
 
@@ -64,5 +65,16 @@ function art() {
   const { d, slots } = makeSlots(24); slots.forEach((s, i) => { const o = glassBall(d * h * 0.8, (i * 7 + (i >> 2)) % 4); g.drawImage(o, x + s.x * h - o.width / 2, y + s.y * h - o.height / 2); });
   const st = drawStar(h * 0.058); g.drawImage(st, x - st.width / 2, y - h * 0.012 - st.height / 2);
 }
+if (PAY_URL) {
+  $('#buy-btn').hidden = false; $('#buy-ask').hidden = true; $('#tg').classList.add('quiet');
+  const err = t => { $('#buy-error').textContent = t; $('#buy-error').hidden = !t; };
+  $('#buy-btn').onclick = async () => {
+    err(''); $('#buy-btn').disabled = true; $('#buy-btn').textContent = 'Відкриваємо оплату…';
+    try { await api.buy(); } catch { err('Не вдалося відкрити оплату. Спробуйте ще раз або напишіть у Telegram'); $('#buy-btn').disabled = false; $('#buy-btn').textContent = 'Купити код'; }
+  };
+  addEventListener('pageshow', () => { $('#buy-btn').disabled = false; $('#buy-btn').textContent = 'Купити код'; });   // повернулися кнопкою «Назад»
+  const last = api.orders()[0]; if (last) { const a = document.createElement('a'); a.href = 'buy.html#' + last.ref; a.textContent = 'Переглянути останнє замовлення'; $('#bought').append(a); $('#bought').hidden = false; }
+}
+try { if (localStorage.fyBought && !api.access()) { $('#access').value = localStorage.fyBought.replace(/(\d{4})(?=\d)/g, '$1 '); delete localStorage.fyBought; } } catch { /* приватний режим */ }
 render(); art();
 let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(art, 200); });

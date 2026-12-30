@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node tools/dev-server.mjs",
-    "test": "node --test tools/db.test.mjs tools/songs.test.mjs tools/lights.test.mjs tools/stamp.test.mjs",
+    "test": "node --test tools/db.test.mjs tools/songs.test.mjs tools/lights.test.mjs tools/stamp.test.mjs tools/pay.test.mjs",
     "stamp": "node tools/stamp.mjs"
   },
   "devDependencies": {

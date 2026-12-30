@@ -1,4 +1,4 @@
-import { API_URL, API_KEY } from './config.js';
+import { API_URL, API_KEY, PAY_URL } from './config.js';
 
 export class ApiError extends Error {}
 
@@ -70,6 +70,23 @@ export function browserId() { return localStorage.fyBrowser ||= crypto.randomUUI
 /** Код, уже активований у цьому браузері: { code, until (мс) } або null. */
 export function access() { try { const a = JSON.parse(localStorage.fyAccess || 'null'); return a && a.until > Date.now() ? a : null; } catch { return null; } }
 export function saveAccess(a) { try { a ? localStorage.fyAccess = JSON.stringify(a) : localStorage.removeItem('fyAccess'); } catch { /* приватний режим */ } }
+
+// Покупки цього браузера: [{ ref, key, at }]. Секрет key дає побачити куплений код, тож без нього номер замовлення нічого не відкриє.
+export function orders() { try { return JSON.parse(localStorage.fyOrders || '[]'); } catch { return []; } }
+async function pay(action, body) {
+  const r = await fetch(`${PAY_URL}?a=${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }), d = await r.json().catch(() => null);
+  if (!r.ok) throw new ApiError(d?.message || `http_${r.status}`); return d;
+}
+/** Створює замовлення й відкриває сторінку оплати WayForPay. */
+export async function buy() {
+  const key = crypto.randomUUID() + crypto.randomUUID(), o = await pay('create', { key });
+  localStorage.fyOrders = JSON.stringify([{ ref: o.ref, key, at: Date.now() }, ...orders()].slice(0, 20));   // без цього запису код не показати, тож помилка зупиняє оплату
+  const f = document.createElement('form'); f.method = 'post'; f.action = o.url; f.acceptCharset = 'utf-8'; f.hidden = true;
+  for (const [name, value] of Object.entries(o.fields)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; f.append(i); }
+  document.body.append(f); f.submit();
+}
+export const orderState = o => rpc('fy_order_state', { p_ref: o.ref, p_key: o.key });
+export const orderCheck = o => pay('check', { ref: o.ref, key: o.key });
 
 // Захід зберігається в браузері ведучого, щоб повернутися до нього пізніше.
 const STORE = 'foto-yalynka-events';

@@ -35,6 +35,18 @@ create table if not exists public.access_devices (
   primary key (code_hash, device)
 );
 
+-- Замовлення з сайту. Код показуємо лише тому браузеру, що знає секрет замовлення. Карток, пошти й телефонів покупця тут немає.
+create table if not exists public.orders (
+  ref        text primary key,
+  key_hash   text not null,                  -- sha256 секрету браузера покупця
+  n          bigint generated always as identity,
+  amount     numeric(10, 2) not null,
+  status     text not null default 'new',    -- new | paid | refunded
+  code       text,                           -- куплений код доступу
+  created_at timestamptz not null default now(),
+  paid_at    timestamptz
+);
+
 create table if not exists public.photos (
   id         uuid primary key,
   code       text not null references public.events(code) on delete cascade,
@@ -172,6 +184,7 @@ alter table public.events enable row level security;
 alter table public.photos enable row level security;
 alter table public.access_codes enable row level security;
 alter table public.access_devices enable row level security;
+alter table public.orders enable row level security;
 alter table public.races  enable row level security;
 alter table public.racers enable row level security;
 alter table public.wishes enable row level security;
@@ -183,7 +196,7 @@ alter table public.tugs enable row level security;
 alter table public.tuggers enable row level security;
 alter table public.songs enable row level security;
 alter table public.song_keys enable row level security;
-revoke all on public.events, public.access_codes, public.access_devices, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers, public.milkings, public.milkers, public.bags, public.bag_names from anon, authenticated;
+revoke all on public.events, public.access_codes, public.access_devices, public.orders, public.photos, public.races, public.racers, public.wishes, public.songs, public.song_keys, public.tugs, public.tuggers, public.milkings, public.milkers, public.bags, public.bag_names from anon, authenticated;
 
 create or replace function public.fy_is_host(p_code text, p_key text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -544,6 +557,58 @@ begin
     'people', (select count(*) from public.access_devices d where d.code_hash = c.code_hash)) order by no) from public.access_codes c), '[]'::json);
 end $$;
 
+-- Оплата. Перші три функції викликає лише серверна функція pay після перевірки підпису WayForPay.
+create or replace function public.fy_order_new(p_ref text, p_key text, p_amount numeric) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if p_ref !~ '^K[0-9A-Z]{12,30}$' or length(coalesce(p_key, '')) < 32 or p_amount is null or p_amount <= 0 then raise exception 'bad_order'; end if;
+  delete from public.orders where status = 'new' and created_at < now() - interval '30 days';
+  if (select count(*) from public.orders where status = 'new' and created_at > now() - interval '10 minutes') >= 300 then raise exception 'busy'; end if;
+  insert into public.orders (ref, key_hash, amount) values (p_ref, encode(sha256(convert_to(p_key, 'UTF8')), 'hex'), p_amount);
+end $$;
+
+-- Повторне повідомлення про ту саму оплату нового коду не створює.
+create or replace function public.fy_order_paid(p_ref text, p_amount numeric, p_currency text) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+declare o public.orders; v_code text; v_raw bytea; v_num bigint;
+begin
+  select * into o from public.orders where ref = p_ref for update;
+  if not found then return false; end if;
+  if o.status <> 'new' then return o.status = 'paid'; end if;
+  if p_currency is distinct from 'UAH' or p_amount is distinct from o.amount then raise exception 'bad_amount'; end if;
+  loop
+    v_raw := sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())); v_num := 0;
+    for i in 0..6 loop v_num := v_num * 256 + get_byte(v_raw, i); end loop;
+    v_code := (100000000000 + v_num % 900000000000)::text;
+    insert into public.access_codes (code_hash, no) values (encode(sha256(convert_to(v_code, 'UTF8')), 'hex'), 10000 + o.n) on conflict do nothing;
+    exit when found;
+  end loop;
+  update public.orders set status = 'paid', code = v_code, paid_at = now() where ref = p_ref;
+  return true;
+end $$;
+
+-- Гроші повернуто: невикористаний код зникає, використаний закривається.
+create or replace function public.fy_order_refund(p_ref text) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+declare o public.orders; v_hash text;
+begin
+  select * into o from public.orders where ref = p_ref for update;
+  if not found then return false; end if;
+  if o.status = 'paid' then
+    v_hash := encode(sha256(convert_to(o.code, 'UTF8')), 'hex');
+    delete from public.access_codes where code_hash = v_hash and used_at is null;
+    update public.access_codes set until = now() where code_hash = v_hash and until > now();
+  end if;
+  update public.orders set status = 'refunded' where ref = p_ref;
+  return true;
+end $$;
+
+create or replace function public.fy_order_state(p_ref text, p_key text) returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object('status', status, 'amount', amount, 'code', case when status = 'paid' then code end, 'paid', extract(epoch from paid_at))
+  from public.orders where ref = p_ref and key_hash = encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex');
+$$;
+
 create or replace function public.fy_song_put(p_lib text, p_id uuid, p_title text, p_artist text, p_cut real, p_dur real, p_peaks json, p_audio text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
@@ -846,6 +911,14 @@ revoke execute on function
   public.fy_bag_join(text, uuid, text), public.fy_bag_tick(text, uuid), public.fy_bag_state(text, text),
   public.fy_bag_draw(text, text, boolean), public.fy_bag_reset(text, text, boolean), public.fy_bag_kick(text, text, bigint)
 from public, anon, authenticated;
+
+revoke execute on function
+  public.fy_order_new(text, text, numeric), public.fy_order_paid(text, numeric, text), public.fy_order_refund(text), public.fy_order_state(text, text)
+from public, anon, authenticated;
+grant execute on function
+  public.fy_order_new(text, text, numeric), public.fy_order_paid(text, numeric, text), public.fy_order_refund(text), public.fy_order_state(text, text)
+to service_role;
+grant execute on function public.fy_order_state(text, text) to anon;
 
 grant execute on function
   public.fy_open_event(text, text, text), public.fy_get_event(text),
