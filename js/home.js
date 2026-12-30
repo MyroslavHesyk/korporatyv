@@ -73,8 +73,8 @@ if (PAY_OPEN) {
     try { await api.buy(); } catch { err('Не вдалося відкрити оплату. Спробуйте ще раз або напишіть у Telegram'); $('#buy-btn').disabled = false; $('#buy-btn').textContent = 'Купити код'; }
   };
   addEventListener('pageshow', () => { $('#buy-btn').disabled = false; $('#buy-btn').textContent = 'Купити код'; });   // повернулися кнопкою «Назад»
-  const last = api.orders()[0]; if (last) { const a = document.createElement('a'); a.href = 'buy.html#' + last.ref; a.textContent = 'Переглянути останнє замовлення'; $('#bought').append(a); $('#bought').hidden = false; }
 }
+const last = api.orders()[0]; if (last) { const a = document.createElement('a'); a.href = 'buy.html#' + last.ref; a.textContent = 'Переглянути останнє замовлення'; $('#bought').append(a); $('#bought').hidden = false; }
 try { if (localStorage.fyBought && !api.access()) { $('#access').value = localStorage.fyBought.replace(/(\d{4})(?=\d)/g, '$1 '); delete localStorage.fyBought; } } catch { /* приватний режим */ }
 render(); art();
 let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(art, 200); });
