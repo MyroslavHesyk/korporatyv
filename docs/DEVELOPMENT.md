@@ -46,7 +46,8 @@
 1. Виконати `supabase/setup.sql`.
 2. Supabase → Edge Functions: створити `pay` з `supabase/functions/pay/index.ts`, вимкнути «Verify JWT».
 3. Там само в Secrets додати `WFP_KEY`: Merchant secret key з кабінету WayForPay. У репозиторій його не класти. Поки його немає, функція відповідає `pay_off`.
-4. Коли магазин стане Active, у `js/config.js` поставити `PAY_READY = true` і виконати `npm run stamp`. До активації WayForPay повертає платежі покупцям, тож кнопка є лише за адресою `?pay`.
+4. У кабінеті WayForPay → Повідомлення: Service URL `…/functions/v1/pay?a=callback`, скасування оплати `…/functions/v1/pay?a=return`. Адресу сайту туди не вписувати: WayForPay надсилає POST, а GitHub Pages відповідає на нього 405.
+5. Коли магазин стане Active, у `js/config.js` поставити `PAY_READY = true` і виконати `npm run stamp`. До активації WayForPay повертає платежі покупцям, тож кнопка є лише за адресою `?pay`.
 
 Ціна: `PRICE` у функції (типово 199) та сторінки `index.html`, `oferta.html`, `refund.html`. Дані продавця: блоки `<!--seller-->` у `contacts.html` й `oferta.html`.
 
