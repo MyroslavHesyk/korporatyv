@@ -1,5 +1,6 @@
 // Оплата через WayForPay. Supabase → Edge Functions → pay, «Verify JWT» вимкнено: WayForPay не вміє надсилати ключ Supabase.
 // Секрет WFP_KEY (Edge Functions → Secrets) — це Merchant secret key з кабінету WayForPay. У репозиторії його немає і бути не повинно.
+import { Buffer } from 'node:buffer';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, apikey, authorization', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
